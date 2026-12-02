@@ -105,6 +105,8 @@ final class JedAccessHelper
             return;
         }
 
+        self::loadLanguage();
+
         $row    = self::row($userId);
         $reason = trim((string) ($row['banned_reason'] ?? ''));
 
@@ -183,10 +185,15 @@ final class JedAccessHelper
             $db->getQuery(true)
                 ->select('COUNT(*)')
                 ->from($db->quoteName('#__jed_extensions'))
-                ->where($db->quoteName('owner') . ' = :uid')
+                // Who submitted it (created_by) as well as who owns it: since organisations
+                // (PRD-09) `owner` is the organisation's primary contact, so a member submitting
+                // for a company would otherwise never count against their own cap. This is a
+                // flood limit, not a permission, so authorship is the right column here.
+                ->where('(' . $db->quoteName('owner') . ' = :uid OR ' . $db->quoteName('created_by') . ' = :uid2)')
                 ->where($db->quoteName('approved_time') . ' IS NULL')
                 ->where($db->quoteName('deleted') . ' = 0')
                 ->bind(':uid', $userId, ParameterType::INTEGER)
+                ->bind(':uid2', $userId, ParameterType::INTEGER)
         )->loadResult();
     }
 
@@ -212,6 +219,8 @@ final class JedAccessHelper
         $pending = self::countPendingListings($userId);
 
         if ($pending >= self::MAX_PENDING_LISTINGS) {
+            self::loadLanguage();
+
             throw new RuntimeException(
                 Text::sprintf('COM_JED_ACCESS_DENIED_PENDING_LIMIT', self::MAX_PENDING_LISTINGS)
             );
@@ -286,6 +295,8 @@ final class JedAccessHelper
         self::assertMay($userId, Privilege::REVIEW);
 
         if (self::isBarredFromReviewing($userId, $extensionId)) {
+            self::loadLanguage();
+
             throw new RuntimeException(Text::_('COM_JED_ACCESS_DENIED_REVIEW_TARGET'));
         }
     }
@@ -404,5 +415,31 @@ final class JedAccessHelper
     private static function db(): DatabaseInterface
     {
         return Factory::getContainer()->get(DatabaseInterface::class);
+    }
+
+    /**
+     * Make sure com_jed's language strings are loaded before a refusal is translated.
+     *
+     * These checks are not only made on JED pages: the VEL and abandonware report forms call
+     * assertMay(Privilege::REPORT) too, and on their pages only com_vel / com_abandonware is
+     * loaded - so a banned reporter was shown "COM_JED_ACCESS_BANNED" instead of a sentence.
+     * Loads from the application's own side (site or administrator), from the global language
+     * folder first and the component folder second, like Joomla does for a component.
+     * Language::load() remembers what it has loaded, so repeated calls cost nothing.
+     *
+     * @return void
+     *
+     * @since 4.0.0
+     */
+    private static function loadLanguage(): void
+    {
+        try {
+            $language = Factory::getApplication()->getLanguage();
+        } catch (\Exception) {
+            return;
+        }
+
+        $language->load('com_jed', JPATH_BASE)
+            || $language->load('com_jed', JPATH_BASE . '/components/com_jed');
     }
 }
