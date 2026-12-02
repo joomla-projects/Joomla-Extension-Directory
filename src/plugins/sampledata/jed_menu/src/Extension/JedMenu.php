@@ -157,12 +157,12 @@ final class JedMenu extends CMSPlugin implements SubscriberInterface
   },
   "module": {
     "title": "JED Main Menu",
-    "position": "menu",
+    "position": "position-1",
     "showtitle": 0,
     "access": "public",
     "menu_class": "nav-pills",
     "params": {
-      "layout": "_:collapse-default",
+      "layout": "joomla:mainmenu",
       "startLevel": 1,
       "endLevel": 0,
       "showAllChildren": 1,
