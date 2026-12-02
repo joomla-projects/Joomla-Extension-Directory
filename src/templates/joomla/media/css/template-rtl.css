@@ -11863,17 +11863,18 @@ h1, .h1, h2, .h2, h3, .h3, h4, .h4, h5, .h5, h6, .h6 {
     --bs-nav-link-font-size: 0.89rem;
   }
 }
-.subnav-wrapper .subnav .nav.nav-pills > li > a {
+.subnav-wrapper .subnav .nav.nav-pills > li > a, .subnav-wrapper .subnav .nav.nav-pills > li > span.nav-link {
   margin-left: 1px;
   text-shadow: -1px 1px 0 rgba(0, 0, 0, 0.5);
   border: 1px solid transparent;
   transition: all 0.2s ease-in-out;
 }
-.subnav-wrapper .subnav .nav.nav-pills > li > a:focus-visible {
+.subnav-wrapper .subnav .nav.nav-pills > li > a:focus-visible, .subnav-wrapper .subnav .nav.nav-pills > li > span.nav-link:focus-visible {
   /** Default box shadow is the primary color which is the same as our background. So override here to be white */
   box-shadow: 0 0 0 0.25rem rgba(255, 255, 255, 0.25);
 }
-.subnav-wrapper .subnav .nav.nav-pills > li.active > a, .subnav-wrapper .subnav .nav.nav-pills > li.focus > a, .subnav-wrapper .subnav .nav.nav-pills > li:hover > a, .subnav-wrapper .subnav .nav.nav-pills > li:focus > a {
+.subnav-wrapper .subnav .nav.nav-pills > li.active > a, .subnav-wrapper .subnav .nav.nav-pills > li.focus > a, .subnav-wrapper .subnav .nav.nav-pills > li:hover > a, .subnav-wrapper .subnav .nav.nav-pills > li:focus > a,
+.subnav-wrapper .subnav .nav.nav-pills > li.active > span.nav-link, .subnav-wrapper .subnav .nav.nav-pills > li:hover > span.nav-link, .subnav-wrapper .subnav .nav.nav-pills > li > span.nav-link:focus {
   background-color: rgba(19, 42, 76, 0.5);
   box-shadow: inset -3px 0 2px -2px rgba(0, 0, 0, 0.15), inset 3px 0 2px -2px rgba(0, 0, 0, 0.15);
 }
@@ -11882,6 +11883,15 @@ h1, .h1, h2, .h2, h3, .h3, h4, .h4, h5, .h5, h6, .h6 {
 }
 .subnav-wrapper .subnav .nav.nav-pills > li.current > a {
   font-weight: normal;
+}
+.subnav-wrapper .subnav .nav.nav-pills li.dropdown.parent > ul.dropdown-menu {
+  --bs-nav-link-padding-y: 0.25rem;
+  --bs-nav-link-padding-x: 0.75rem;
+  --bs-nav-link-color: var(--bs-body-color);
+  --bs-nav-link-hover-color: var(--bs-emphasis-color);
+}
+.subnav-wrapper .subnav .nav.nav-pills li.dropdown.parent:hover > ul.dropdown-menu, .subnav-wrapper .subnav .nav.nav-pills li.dropdown.parent:focus-within > ul.dropdown-menu {
+  display: block;
 }
 
 /** Ensure the tabs are visable in dark mode */

@@ -10,7 +10,7 @@
       "description": "The css file to be used when the site is left to right (LTR).",
       "type": "style",
       "uri": "template.min.css",
-      "version": "4.0.10",
+      "version": "4.0.11",
       "dependencies": [
         "fontawesome"
       ]
@@ -19,7 +19,7 @@
       "name": "cdn.template.joomla.ltr",
       "description": "The css file to be used when the site is left to right (LTR).",
       "type": "style",
-      "uri": "https://cdn.joomla.org/template/css/template_4.0.10.min.css",
+      "uri": "https://cdn.joomla.org/template/css/template_4.0.11.min.css",
       "dependencies": [
         "fontawesome"
       ]
@@ -29,7 +29,7 @@
       "description": "The css file to be used when the site is right to left (RTL).",
       "type": "style",
       "uri": "template-rtl.min.css",
-      "version": "4.0.10",
+      "version": "4.0.11",
       "dependencies": [
         "fontawesome"
       ]
@@ -38,7 +38,7 @@
       "name": "cdn.template.joomla.rtl",
       "description": "The CSS file to be used when the site is right to left (RTL).",
       "type": "style",
-      "uri": "https://cdn.joomla.org/template/css/template-rtl_4.0.10.min.css",
+      "uri": "https://cdn.joomla.org/template/css/template-rtl_4.0.11.min.css",
       "dependencies": [
         "fontawesome"
       ]

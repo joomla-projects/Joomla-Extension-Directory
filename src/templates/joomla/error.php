@@ -43,11 +43,11 @@ if ($this->direction === 'ltr')
     // Set the CSS URL based on whether we're in debug mode or it was explicitly chosen to not use the CDN
     if (JDEBUG || !$this->params->get('useCdn', '1'))
     {
-        $cssURL = HTMLHelper::_('stylesheet', 'template.min.css', ['pathOnly' => true, 'relative' => true, 'detectDebug' => (bool)JDEBUG, 'version' => '4.0.10']);
+        $cssURL = HTMLHelper::_('stylesheet', 'template.min.css', ['pathOnly' => true, 'relative' => true, 'detectDebug' => (bool)JDEBUG, 'version' => '4.0.11']);
     }
     else
     {
-        $cssURL = 'https://cdn.joomla.org/template/css/template_4.0.10.min.css';
+        $cssURL = 'https://cdn.joomla.org/template/css/template_4.0.11.min.css';
     }
 
     // Optional site specific CSS override, prefer a minified custom.css file first
@@ -58,11 +58,11 @@ else
     // Set the CSS URL based on whether we're in debug mode or it was explicitly chosen to not use the CDN
     if (JDEBUG || !$this->params->get('useCdn', '1'))
     {
-        $cssURL = HTMLHelper::_('stylesheet', 'template-rtl.min.css', ['pathOnly' => true, 'relative' => true, 'detectDebug' => (bool) JDEBUG, 'version' => '4.0.10']);
+        $cssURL = HTMLHelper::_('stylesheet', 'template-rtl.min.css', ['pathOnly' => true, 'relative' => true, 'detectDebug' => (bool) JDEBUG, 'version' => '4.0.11']);
     }
     else
     {
-        $cssURL = 'https://cdn.joomla.org/template/css/template-rtl_4.0.10.min.css';
+        $cssURL = 'https://cdn.joomla.org/template/css/template-rtl_4.0.11.min.css';
     }
 
     // Optional support for custom RTL CSS rules
