@@ -1355,7 +1355,14 @@ JSON;
             return false;
         }
 
-        return !$checkToken || Session::checkToken('get');
+        if (!$checkToken || Session::checkToken('get')) {
+            return true;
+        }
+
+        // plg_sampledata_jed renumbers the user, which changes the token; it keeps the one of the open page.
+        $token = (string) $this->getApplication()->getSession()->get('plg_sampledata_jed.token', '');
+
+        return $token !== '' && (bool) $this->getApplication()->getInput()->get->get($token, '', 'alnum');
     }
 
     /**
