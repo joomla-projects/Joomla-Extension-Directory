@@ -19,7 +19,7 @@
  * the unit tests.
  */
 
-const appsUrl = () => Cypress.env('appsUrl') || Cypress.config('baseUrl')
+const appsUrl = () => (Cypress.env('appsUrl') || Cypress.config('baseUrl')).replace(/\/?$/, '/')
 
 // The client covers the tab with a loader while a request is in flight; wait for it to go.
 const loaded = () => cy.get('joomla-core-loader', { timeout: 15000 }).should('not.exist')

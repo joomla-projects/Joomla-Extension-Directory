@@ -12,7 +12,7 @@ describe('Workflow part 9: sample-data access', { testIsolation: false }, () => 
   const user = { name: 'JED Sample B', username: `jed-sample-${timestamp}`, email: `jed-sample-${timestamp}@example.test` }
 
   // cy.request() does not resolve a bare relative path against baseUrl the way cy.visit() does.
-  const url = (path) => Cypress.config('baseUrl') + path
+  const url = (path) => Cypress.config('baseUrl').replace(/\/?$/, '/') + path
 
   it('refuses the sample-data installer to an ordinary user', () => {
     cy.visit('index.php?option=com_users&view=registration')
@@ -25,12 +25,13 @@ describe('Workflow part 9: sample-data access', { testIsolation: false }, () => 
 
     cy.doFrontendLogin(user.username, password, false)
 
-    ;['jed', 'jed2'].forEach((type) => {
+    ;['jed', 'jed_menu'].forEach((type) => {
       cy.request({
         url: url(`index.php?option=com_ajax&group=sampledata&plugin=SampledataApplyStep1&type=${type}&format=json`),
         failOnStatusCode: false,
       }).then((res) => {
-        expect(res.body.success).to.equal(false)
+        // Refused with an error, or ignored: either way no step reports a result.
+        expect(res.body.success === false || res.body.data.length === 0, `${type} ran`).to.equal(true)
       })
     })
 

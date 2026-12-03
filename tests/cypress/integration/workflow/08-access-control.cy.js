@@ -16,7 +16,7 @@ describe('Workflow part 8: access control', { testIsolation: false }, () => {
   let ticketId
 
   // cy.request() does not resolve a bare relative path against baseUrl the way cy.visit() does.
-  const url = (path) => Cypress.config('baseUrl') + path
+  const url = (path) => Cypress.config('baseUrl').replace(/\/?$/, '/') + path
 
   const register = (user) => {
     cy.visit('index.php?option=com_users&view=registration')
@@ -37,14 +37,14 @@ describe('Workflow part 8: access control', { testIsolation: false }, () => {
 
   const postTicket = (token, fields) => cy.request({
     method: 'POST',
-    url: url('index.php?option=com_tickets&task=ticketform.save'),
+    url: url('index.php?option=com_jed&task=ticketform.save'),
     form: true,
-    body: { option: 'com_tickets', task: 'ticketform.save', [token]: '1', 'jform[ticket_category_type]': '0', ...fields },
+    body: { option: 'com_jed', task: 'ticketform.save', [token]: '1', 'jform[ticket_category_type]': '0', ...fields },
     failOnStatusCode: false,
   })
 
-  const lastTicketIdOnList = () => cy.request(url('index.php?option=com_tickets&view=tickets')).then((res) => {
-    const ids = [...res.body.matchAll(/\/tickets\/(\d+)/g)].map((m) => Number(m[1]))
+  const lastTicketIdOnList = () => cy.request(url('index.php?option=com_jed&view=tickets')).then((res) => {
+    const ids = [...res.body.matchAll(/\/(?:my-)?tickets\/(\d+)/g)].map((m) => Number(m[1]))
     expect(ids.length, 'tickets visible in the list').to.be.greaterThan(0)
     return Math.max(...ids)
   })
@@ -77,7 +77,7 @@ describe('Workflow part 8: access control', { testIsolation: false }, () => {
 
     // A's ticket is untouched.
     cy.doFrontendLogin(userA.username, password, false)
-    cy.then(() => cy.request(url(`index.php?option=com_tickets&view=ticket&id=${ticketId}`)).then((res) => {
+    cy.then(() => cy.request(url(`index.php?option=com_jed&view=ticket&id=${ticketId}`)).then((res) => {
       expect(res.body).to.contain('Ticket from A')
       expect(res.body).to.not.contain('Overwritten by B')
       expect(res.body).to.not.contain('injected note')

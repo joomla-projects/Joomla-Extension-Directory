@@ -9,13 +9,13 @@
 
 describe('Workflow part 10: admin tokens', { testIsolation: false }, () => {
   // cy.request() does not resolve a bare relative path against baseUrl the way cy.visit() does.
-  const url = (path) => Cypress.config('baseUrl') + path
+  const url = (path) => Cypress.config('baseUrl').replace(/\/?$/, '/') + path
 
   const endpoints = [
     ['reviews', 'com_jed', 'reviews.saveOrderAjax'],
     ['extensions', 'com_jed', 'extensions.saveOrderAjax'],
     ['extension images', 'com_jed', 'extensionimages.saveOrderAjax'],
-    ['tickets', 'com_tickets', 'tickets.saveOrderAjax'],
+    ['tickets', 'com_jed', 'tickets.saveOrderAjax'],
   ]
 
   it('refuses a saveOrderAjax request that carries no token', () => {
