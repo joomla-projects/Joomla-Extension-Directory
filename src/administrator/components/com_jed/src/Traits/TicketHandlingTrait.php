@@ -95,7 +95,7 @@ trait TicketHandlingTrait
                 'message'           => $confirmation->htmlbody,
                 'message_direction' => 0,
                 'internal'          => 0,
-                'created_by'        => -1,
+                'created_by'        => 0, // The system, not a person
             ]);
         }
 
