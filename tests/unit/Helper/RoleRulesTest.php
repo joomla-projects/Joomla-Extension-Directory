@@ -40,6 +40,15 @@ final class RoleRulesTest extends TestCase
     private string $helper = '';
 
     /**
+     * The organisation rules source.
+     *
+     * @var string
+     *
+     * @since 4.1.0
+     */
+    private string $access = '';
+
+    /**
      * @return void
      *
      * @since 4.0.0
@@ -48,6 +57,9 @@ final class RoleRulesTest extends TestCase
     {
         $this->helper = (string) file_get_contents(
             \dirname(__DIR__, 3) . '/src/components/com_jed/src/Helper/JedHelper.php'
+        );
+        $this->access = (string) file_get_contents(
+            \dirname(__DIR__, 3) . '/src/administrator/components/com_jed/src/Organisation/OrganisationAccess.php'
         );
     }
 
@@ -62,29 +74,52 @@ final class RoleRulesTest extends TestCase
      */
     private function methodBody(string $signature): string
     {
-        $start = strpos($this->helper, $signature);
+        return $this->methodBodyIn($this->helper, $signature);
+    }
+
+    /**
+     * The same, for any source.
+     *
+     * @param string $source    The PHP source.
+     * @param string $signature The method signature to start at.
+     *
+     * @return string
+     *
+     * @since 4.1.0
+     */
+    private function methodBodyIn(string $source, string $signature): string
+    {
+        $start = strpos($source, $signature);
         $this->assertNotFalse($start, $signature . ' not found');
 
-        $rest = substr($this->helper, $start);
+        $rest = substr($source, $start);
         $end  = strpos($rest, "\n    }");
 
         return $end === false ? $rest : substr($rest, 0, $end);
     }
 
     /**
-     * The owner-only rule reads `owner` and nothing else.
+     * The owner-only rule asks for an administrator of the organisation owning the listing.
      *
      * @return void
      *
      * @since 4.0.0
      */
-    public function testIsOwnerReadsTheOwnerColumn(): void
+    public function testIsOwnerAsksForAnOrganisationAdministrator(): void
     {
         $body = $this->methodBody('public static function isOwner(int $extensionId): bool');
 
-        $this->assertStringContainsString("quoteName('owner')", $body);
+        $this->assertStringContainsString('OrganisationAccess::isAdminOfExtensionOwner($extensionId', $body);
         $this->assertStringNotContainsString('created_by', $body);
-        $this->assertStringNotContainsString('maintainers', $body);
+
+        $access = $this->methodBodyIn($this->access, 'public static function isAdminOfExtensionOwner(');
+        $this->assertStringContainsString('self::check($extensionId, $userId, true)', $access);
+
+        $member = $this->methodBodyIn($this->access, 'public static function isMember(');
+        $this->assertMatchesRegularExpression(
+            '/if \(\$adminOnly\) \{.*?OrganisationRole::ADMIN.*?m\.role/s',
+            $member
+        );
     }
 
     /**
@@ -110,17 +145,41 @@ final class RoleRulesTest extends TestCase
      *
      * @since 4.0.0
      */
-    public function testOnlyAcceptedMaintainersCount(): void
+    public function testOnlyActiveMembersCount(): void
     {
         $body = $this->methodBody('public static function isOwnerOrMaintainer(int $extensionId): bool');
-
-        $this->assertStringContainsString('MAINTAINER_ACCEPTED', $body);
-        $this->assertStringContainsString("quoteName('state')", $body);
-        $this->assertStringNotContainsString('created_by', $body);
+        $this->assertStringContainsString('OrganisationAccess::isMemberOfExtensionOwner($extensionId', $body);
 
         $list = $this->methodBody('public static function getOwnedOrMaintainedCondition(');
-        $this->assertStringContainsString('MAINTAINER_ACCEPTED', $list);
-        $this->assertStringNotContainsString('created_by', $list);
+        $this->assertStringContainsString('OrganisationAccess::memberCondition(', $list);
+
+        $member = $this->methodBodyIn($this->access, 'public static function isMember(');
+        $this->assertStringContainsString('$active = MembershipState::ACTIVE->value;', $member);
+        $this->assertStringContainsString("quoteName('m.state') . ' = :active'", $member);
+        $this->assertStringContainsString("quoteName('o.state') . ' = 1'", $member);
+
+        $condition = $this->methodBodyIn($this->access, 'public static function memberCondition(');
+        $this->assertMatchesRegularExpression("/jom\.state.{0,20}MembershipState::ACTIVE->value/", $condition);
+    }
+
+    /**
+     * The organisation rules never read `created_by`, and fall back to `owner` before migration.
+     *
+     * @return void
+     *
+     * @since 4.1.0
+     */
+    public function testOrganisationRulesNeverReadCreatedBy(): void
+    {
+        foreach (['public static function isMember(', 'public static function memberCondition(', 'private static function check('] as $signature) {
+            $this->assertStringNotContainsString('created_by', $this->methodBodyIn($this->access, $signature), $signature);
+        }
+
+        $check = $this->methodBodyIn($this->access, 'private static function check(');
+        $this->assertMatchesRegularExpression(
+            '/organisation_id === null\).*?\(int\) \$row->owner === \$userId/s',
+            $check
+        );
     }
 
     /**

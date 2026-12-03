@@ -126,41 +126,22 @@ final class LinkedExtensionsTest extends TestCase
     }
 
     /**
-     * The variant permission reads `owner` or an accepted maintainer row - never `created_by`.
+     * The variant permission is the organisation membership rule - never `created_by`.
      *
-     * This is the invariant of 8.8 and the one CLAUDE.md singles out as the likeliest to go
-     * wrong. `created_by` does not follow an ownership transfer, so a check that used it would
-     * let a previous owner keep pairing listings they no longer own.
+     * `created_by` does not follow an ownership transfer, so a check that used it would let a
+     * previous owner keep pairing listings they no longer own. What the rule itself requires
+     * (an active membership) is covered by RoleRulesTest.
      *
      * @return void
      *
      * @since 4.0.0
      */
-    public function testVariantPermissionNeverReadsCreatedBy(): void
+    public function testVariantPermissionIsTheOrganisationRule(): void
     {
         $body = $this->method('private static function isOwnerOrMaintainer(');
 
-        $this->assertStringContainsString("quoteName('owner')", $body);
-        $this->assertStringContainsString('#__jed_extensions_maintainers', $body);
+        $this->assertStringContainsString('OrganisationAccess::isMemberOfExtensionOwner($extensionId)', $body);
         $this->assertStringNotContainsString('created_by', $body);
-    }
-
-    /**
-     * An invitation that has not been accepted grants nothing.
-     *
-     * The maintainer row exists from the moment somebody is named, and it is the accepted state
-     * that turns a named person into a maintainer (`P1-03` item 4).
-     *
-     * @return void
-     *
-     * @since 4.0.0
-     */
-    public function testAnUnacceptedMaintainerInvitationGrantsNothing(): void
-    {
-        $body = $this->method('private static function isOwnerOrMaintainer(');
-
-        $this->assertStringContainsString('$accepted = 1', $body);
-        $this->assertStringContainsString("quoteName('state') . ' = :state'", $body);
     }
 
     /**
