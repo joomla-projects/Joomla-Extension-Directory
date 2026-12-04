@@ -126,7 +126,7 @@ final class AuditPipelineGuardTest extends TestCase
         Factory::$application = $application;
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Failed to download extension zip: HTTP ' . $status);
+        $this->expectExceptionMessage('(HTTP status ' . $status . ')');
 
         try {
             $this->callPrivate('downloadExtensionZip', ['https://example.com/extension.zip', $destination], $fetcher);
