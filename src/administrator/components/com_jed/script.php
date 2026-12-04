@@ -438,7 +438,7 @@ class Com_JedInstallerScript
                 // The marker the ticket edit screen's template picker selects on. com_jed also
                 // owns mail templates that are not canned replies (the audit report, the broken
                 // link notice, seeded by install.mysql.utf8.sql), and those must not be offered.
-                $params = ($template['canned'] ?? true) ? ['canned_reply' => 1] : [];
+                $params = ['canned_reply' => $template['canned_reply'] ?? 1];
 
                 if (!empty($template['ticket_status'])) {
                     $params['ticket_status'] = $template['ticket_status'];
@@ -467,7 +467,7 @@ class Com_JedInstallerScript
     /**
      * The ticket mail templates, migrated from the former #__jed_message_templates table rows.
      *
-     * All of them are offered as canned replies on the ticket edit screen; selecting one carrying
+     * The templates marked as canned replies are offered on the ticket edit screen. Selecting one carrying
      * a `ticket_status` entry also updates the ticket status accordingly (see
      * TicketController::getTemplate()), mirroring the old `#__jed_message_templates.ticket_status`
      * column.
@@ -479,7 +479,7 @@ class Com_JedInstallerScript
     private function getDefaultMailTemplates(): array
     {
         return [
-            // The four moderation outcome mails P1-02 adds. JED3 told a developer that their
+            // The moderation outcome mails P1-02 adds. JED3 told a developer that their
             // submission had arrived and, when it failed, which error code it failed on - but it
             // never told anyone that something had been *approved*, and it never told a reviewer
             // anything at all. These close that loop. The per-error-code rejection templates
@@ -492,16 +492,12 @@ class Com_JedInstallerScript
 <p>You can take it offline again at any time from your dashboard, and any change you make from now on goes through the same review before it becomes public.</p>
 HTML,
             ],
-            // An approved *edit* to a listing that is already listed. Approval used to send
-            // listing_approved for every revision, so a developer who fixed a typo was told their
-            // extension "is now listed" - and one whose listing was offline was told something
-            // untrue. Chosen by ExtensionModel::approve() on whether this is the first approval.
-            'com_jed.listing_update_approved' => [
-                'subject' => 'Your changes to {EXTENSIONNAME} have been approved',
+            'com_jed.listing_approved_unlisted' => [
+                'subject' => 'Your extension {EXTENSIONNAME} has been approved',
                 'body'    => <<<'HTML'
-<p>The changes you submitted to <strong>{EXTENSIONNAME}</strong> have been reviewed and are now live on {SITENAME}.</p>
-<p>If the listing is offline it stays offline - you can put it back online at any time from your dashboard.</p>
+<p><strong>{EXTENSIONNAME}</strong> has passed our review. The extension is currently not listed in the public catalogue on {SITENAME}.</p>
 HTML,
+                'canned_reply' => 0,
             ],
             'com_jed.listing_rejected' => [
                 'subject' => 'Your extension {EXTENSIONNAME} was not accepted',
