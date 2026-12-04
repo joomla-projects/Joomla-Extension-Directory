@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "menu": {
+    "menutype": "jedmainmenu",
+    "title": "JED Main Menu",
+    "description": "Main navigation for the Joomla! Extensions Directory",
+    "replace_existing": true
+  },
+  "module": {
+    "title": "JED Main Menu",
+    "position": "position-1",
+    "showtitle": 0,
+    "access": "public",
+    "menu_class": "nav-pills",
+    "params": {
+      "layout": "joomla:mainmenu",
+      "startLevel": 1,
+      "endLevel": 0,
+      "showAllChildren": 1,
+      "module_tag": "nav"
+    }
+  },
+  "items": [
+    {
+      "title": "Home",
+      "alias": "jed-home",
+      "type": "alias",
+      "alias_target": "home"
+    },
+    {
+      "title": "Browse Extensions",
+      "type": "heading",
+      "children": [
+        { "title": "Top Rated", "link": "index.php?option=com_jed&view=extensions", "params": { "browse_list": "top-rated" } },
+        { "title": "Most Reviewed", "link": "index.php?option=com_jed&view=extensions", "params": { "browse_list": "most-reviewed" } },
+        { "title": "New", "link": "index.php?option=com_jed&view=extensions", "params": { "browse_list": "recently-added" } },
+        { "title": "Recently Updated", "link": "index.php?option=com_jed&view=extensions", "params": { "browse_list": "recently-updated" } },
+        { "title": "Compatible with J4", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "40" } },
+        { "title": "Compatible with J5", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "50" } },
+        { "title": "Compatible with J5 (with b/c plugin)", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "51" } },
+        { "title": "Compatible with J6", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "60" } }
+      ]
+    },
+    {
+      "title": "Search",
+      "link": "index.php?option=com_finder&view=search"
+    },
+    {
+      "title": "Community",
+      "type": "heading",
+      "children": [
+        { "title": "Meet the JED Team", "alias": "meet-jed-team", "link": "https://volunteers.joomla.org/teams/extensions-directory-team" },
+        { "title": "Blog", "alias":"blog", "link": "https://volunteers.joomla.org/teams/extensions-directory-team#reports" },
+        { "title": "JED Newsletter", "alias": "jed-newsletter", "link": "https://community.joomla.org/joomla-extensions-directory-newsletter.html" },
+        { "title": "Terms of Service", "link": "index.php?option=com_content&view=article&id=31" },
+        { "title": "Help Joomla!", "alias": "help-joomla", "link": "https://volunteers.joomla.org/help-wanted" }
+      ]
+    },
+    {
+      "title": "Support",
+      "type": "heading",
+      "children": [
+        { "title": "Knowledgebase", "link": "index.php?option=com_content&view=category&layout=blog&id=10498" },
+        { "title": "Sponsor Joomla!", "alias": "sponsor-joomla", "link": "https://community.joomla.org/sponsorship-campaigns.html?utm_source=jed" }
+      ]
+    },
+    {
+      "title": "Vulnerable Extensions",
+      "alias": "vulnerable-extensions",
+      "link": "index.php?option=com_vel&view=advisories",
+      "params": { "default_status": "live" },
+      "children": [
+        { "title": "About", "link": "index.php?option=com_jed&view=velliveitems" },
+        { "title": "Live", "link": "index.php?option=com_vel&view=advisories", "params": { "default_status": "live", "page_title": "Vulnerable Extensions: Live" } },
+        { "title": "Patched", "link": "index.php?option=com_vel&view=advisories", "params": { "default_status": "patched", "page_title": "Vulnerable Extensions: Patched" } },
+        { "title": "Abandoned", "link": "index.php?option=com_vel&view=advisories", "params": { "default_status": "abandoned", "page_title": "Vulnerable Extensions: Abandoned" } },
+        { "title": "Report a Vulnerability", "link": "index.php?option=com_vel&view=report" },
+        { "title": "Report Fix Notice", "link": "index.php?option=com_vel&view=fixnotice" },
+        { "title": "Report AbandonWare", "link": "index.php?option=com_abandonware&view=report" },
+        { "title": "JSON Feed", "alias": "json-feed", "link": "index.php?option=com_vel&view=legacyfeed&format=json" }
+      ]
+    },
+    {
+      "title": "Login",
+      "link": "index.php?option=com_users&view=login",
+      "access": "guest"
+    },
+    {
+      "title": "Register",
+      "link": "index.php?option=com_users&view=registration",
+      "access": "guest"
+    },
+    {
+      "title": "Debug",
+      "type": "heading",
+      "children": [
+        { "title": "Live VEL Items", "link": "index.php?option=com_vel&view=advisories" },
+        { "title": "VEL Report a Vulnerability", "link": "index.php?option=com_vel&view=report" },
+        { "title": "VEL Fix Notice", "link": "index.php?option=com_vel&view=fixnotice" },
+        { "title": "VEL Single Advisory", "link": "index.php?option=com_vel&view=advisory" },
+        { "title": "My Tickets", "link": "index.php?option=com_jed&view=tickets" },
+        { "title": "Show Extension Categories", "link": "index.php?option=com_jed&view=categories&id=0" },
+        { "title": "Submit Extension", "link": "index.php?option=com_jed&view=newextension" },
+        { "title": "User Control Panel", "link": "index.php?option=com_jed&view=dashboard" }
+      ]
+    }
+  ]
+}
