@@ -1,7 +1,7 @@
 Joomla! Extensions Directory
 ============================
 
-FOR THE NEXT SEVEN DAYS PLEASE DO NOT POST PRs AS MERGE CONFLICTS WILL PROBABLY TAKE PLACE. 
+FOR THE NEXT SEVEN DAYS PLEASE DO NOT POST PRs AS MERGE CONFLICTS WILL PROBABLY TAKE PLACE.
 I AM GOING TO TEST AND RESTRUCTURE MENU SYSTEM / SAMPLE DATA / ALL USER FUNCTIONALITY. IF YOU FIND SOMETHING PLEASE POST AN ISSUE AND IDEALLY A CODE FIX. THANKS. MF 14-Nov-26
 
 Build Status
@@ -11,9 +11,9 @@ Build Status
 
 The set of extensions which power the Joomla Extensions Directory (extensions.joomla.org). They are built and shipped as **one installable package, `pkg_jed`**:
 
-* **com_jed** — the extensions directory itself (browsing, submitting, reviewing and approving extensions, categories, scores).
-* **com_tickets** — the support/workflow queue connecting developers, users and the JED team (approvals, flagged reviews, link-check escalations).
+* **com_jed** — the extensions directory itself (browsing, submitting, reviewing and approving extensions, categories, scores) including Tickets — the support/workflow queue connecting developers, users and the JED team (approvals, flagged reviews, link-check escalations).
 * **com_abandonware** — reports and cases for extensions that appear to be no longer maintained.
+* **com_vel** - Vulnerable Extensions List (a list of known vulnerable extensions fed from CVE and NIST feeds).
 * **mod_jed_extensions** (site) and **mod_jed_opentickets** (administrator).
 * **Plugins** — Smart Search adapter, the scoring algorithm, the scheduled background tasks, action-log and privacy integration, and the sample-data/migration plugins.
 * **tpl_joomla** — the front-end site template. It is part of the package and no longer installed separately.
@@ -86,19 +86,23 @@ Start from a clean Joomla 6 installation and install the package via System → 
 
 Do not create any users other than the admin before installing — the sample data in step 3 renumbers the admin account.
 
-Once you see "Installation of the package was successful", the administrator menu offers **JED** (Extensions, Categories, Reviews, User Access), **Tickets** and **Abandonware**.
+Once you see "Installation of the package was successful", the administrator menu offers **JED** (Extensions, Organisations, Categories, Reviews, Tickets, User Privileges), **JED Abandonware** (Cases, Reports) and **Vulnerable Extensions List** (Dashboard, Advisories, Reports, Feed Items, Feed Runs, CWE List).
 
 ### 2. Select the site template
 
-The template ships with the package, but Joomla does not make an installed template the active one. Go to **System → Site Template Styles**, open the **joomla** style and set it as the default for the site.
+The template ships with the package, but Joomla does not make an installed template the active one. Go to **System → Site Template Styles**, open the **joomla** style and set it as the default for the site. Then go into Advanced Tab and change Use CDN to No. Later after you Install the JED Main Menu, if it doesn't display correctly check that the layout field under Advanced Tab is set to Joomla Mainmenu
 
 (The standalone template under `templatework/` is superseded by this and is no longer used for installation.)
 
-### 3. Install the sample data
+### 3. Enable Plugins
 
-* Go to System → Plugins and enable **Sample Data - JED**. Enable **Sample Data - JED Menu** as well if you want a ready-made front-end menu.
+* Go to System → Plugins, Enter JED into the search box and enable all the plugins, then change JED to VEL and enable them as well.
+
+### 4. Install the sample data
+
 * Go to the Home Dashboard and click **Install** next to **JED Sample Data** — this installs sample extensions/reviews/categories/tickets/users. It also moves your admin user to id=5 so you can still log in; the site may log you out afterwards, just log back in as your admin user.
-* If you enabled the menu plugin, click **Install** next to **JED Main Menu** afterwards. It creates main-menu items for the browse presets (Top Rated, Most Reviewed, New, Recently Updated, compatibility filters), the abandoned-extensions list and its report form, search, login/registration, extension submission, the developer dashboard and tickets.
+* Go to the Home Dashboard and click **Install** next to **JED Knowledgebase** — this creates the knowledgebase categories and articles from knowledgebase.json. Running it again rebuilds everything below the knowledgebase category from the file, including anything added to it by hand.
+* Go to the Home Dashboard and click **Install** next to **JED Main Menu** - this creates the JED front-end menu (and its menu module) from plugins/sampledata/jed_menu/menu.json. Running it again removes the menu items it created and recreates them from menu.json. This contains items for the browse presets (Top Rated, Most Reviewed, New, Recently Updated, compatibility filters), the abandoned-extensions list and its report form, search, login/registration, extension submission, the developer dashboard and tickets.
 
 ### 4. Optional: background tasks
 

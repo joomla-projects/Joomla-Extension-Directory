@@ -22,13 +22,18 @@ use Jed\Component\Jed\Administrator\Log\JedActionLog;
 use Jed\Component\Jed\Administrator\MediaHandling\ImageSize;
 use Jed\Component\Jed\Administrator\Table\ExtensionHistoryTable;
 use Jed\Component\Jed\Administrator\Table\ExtensionTable;
+use Jed\Component\Jed\Administrator\Enum\TicketType;
 use Jed\Component\Jed\Administrator\Traits\ExtensionUtilities;
+use Jed\Component\Jed\Administrator\Traits\TicketHandlingTrait;
 use Jed\Component\Jed\Administrator\Transfer\TransferService;
 use Jed\Component\Jed\Site\Helper\JedHelper as SiteJedHelper;
 use Jed\Component\Jed\Site\Helper\JedscoreHelper;
 use Joomla\CMS\Date\Date;
 use Joomla\CMS\Event\Model\AfterChangeStateEvent;
 use Joomla\CMS\Event\Model\AfterSaveEvent;
+use Jed\Component\Jed\Administrator\Organisation\MembershipState;
+use Jed\Component\Jed\Administrator\Organisation\OrganisationAccess;
+use Jed\Component\Jed\Administrator\Organisation\OrganisationService;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Form\FormFactoryInterface;
@@ -59,6 +64,7 @@ use function defined;
 class ExtensionModel extends AdminModel
 {
     use ExtensionUtilities;
+    use TicketHandlingTrait;
 
     /**
      * @var string  Alias to manage history control
@@ -143,16 +149,15 @@ class ExtensionModel extends AdminModel
             ->bind(':eid', $mapId, ParameterType::INTEGER);
         $item->categories = $db->setQuery($catQuery)->loadColumn() ?: [];
 
-        // Pre-fill the "maintainer" subform with the extension's existing maintainers.
-        $maintainerQuery = $db->getQuery(true)
-            ->select($db->quoteName('user_id'))
-            ->from($db->quoteName('#__jed_extensions_maintainers'))
-            ->where($db->quoteName('extension_id') . ' = :eid')
-            ->bind(':eid', $mapId, ParameterType::INTEGER);
-        $item->maintainer = array_map(
-            static fn ($userId) => ['user_id' => (int) $userId],
-            $db->setQuery($maintainerQuery)->loadColumn() ?: []
-        );
+        // The owning organisation (PRD-09) from the live row: ownership is the listing's, and may
+        // have changed by transfer since this revision was written.
+        $item->organisation_id = (int) $db->setQuery(
+            $db->getQuery(true)
+                ->select($db->quoteName('organisation_id'))
+                ->from($db->quoteName('#__jed_extensions'))
+                ->where($db->quoteName('id') . ' = :eid')
+                ->bind(':eid', $mapId, ParameterType::INTEGER)
+        )->loadResult();
 
         // Pre-fill the "tags" field with the live extension's current Joomla tags - tags live on
         // #__jed_extensions, not the history table, see ExtensionUtilities::storeTags().
@@ -223,7 +228,9 @@ class ExtensionModel extends AdminModel
             ? $this->getItem($extensionId, $leftHistoryId)
             : $this->getLiveItem($extensionId);
 
-        $rightHistoryId = $rightHistoryId ?: $this->getLatestHistoryId($extensionId);
+        // Without an explicit revision, compare against the one awaiting a decision - not simply the
+        // newest, which after a block, unblock, deletion or restore is that state change's snapshot.
+        $rightHistoryId = $rightHistoryId ?: ($this->getPendingHistoryId($extensionId) ?: $this->getLatestHistoryId($extensionId));
         $right          = $rightHistoryId ? $this->getItem($extensionId, $rightHistoryId) : null;
 
         return [$left, $right, $rightHistoryId];
@@ -280,7 +287,14 @@ class ExtensionModel extends AdminModel
         // claim also appears on the other product's page is the team's to decide. It is not a
         // history column today, so this is belt and braces - add it to the revision table and
         // approving an edit would confirm the claim in the same motion.
+        //
+        // `owner` is never promoted either. Ownership changes only through a transfer (agreed or
+        // forced, TransferService), which writes the live row directly. A revision carries the
+        // owner it was saved under, so promoting it would hand a listing back to its previous
+        // owner whenever a revision written before a transfer was approved after it.
         unset(
+            $liveData['owner'],
+            $liveData['organisation_id'],
             $liveData['state'],
             $liveData['parent_confirmed'],
             $liveData['blocked'],
@@ -316,6 +330,11 @@ class ExtensionModel extends AdminModel
         }
 
         $liveTable->bind($liveData);
+
+        if ($firstApproval) {
+            $liveTable->state = 1;
+        }
+
         $liveTable->check();
         $liveTable->store();
 
@@ -329,7 +348,7 @@ class ExtensionModel extends AdminModel
         // still holds whatever was public before this decision.
         $this->announceListingChange($liveTable);
 
-        $this->notifyDeveloperOfDecision($extensionId, true, '', '');
+        $this->notifyDeveloperOfDecision($extensionId, true, '', '', $firstApproval);
         $this->logListingDecision(JedActionLog::EXTENSION_APPROVE, $extensionId, (string) $liveTable->name);
     }
 
@@ -375,6 +394,13 @@ class ExtensionModel extends AdminModel
             throw new Exception(Text::_('JLIB_APPLICATION_ERROR_NOT_EXIST'));
         }
 
+        // Only the revision waiting for a decision can be refused. Approving an older revision is
+        // a legitimate restore, but "rejecting" one would mail the developer a refusal of
+        // something they never submitted for review.
+        if ($historyId !== $this->getPendingHistoryId($extensionId)) {
+            throw new Exception(Text::_('COM_JED_REJECT_ERROR_NOT_PENDING'));
+        }
+
         $now    = Factory::getDate()->toSql();
         $userId = (int) $this->getCurrentUser()->id;
         $notes  = trim($notes);
@@ -410,6 +436,24 @@ class ExtensionModel extends AdminModel
         }
 
         $this->notifyDeveloperOfDecision($extensionId, false, $reasonCode, $notes);
+
+        // The per-code mail templates are the JED3 wording and have no place for the reviewer's
+        // own notes, so the decision is also written on the listing's ticket - with the reason and
+        // the notes - where the developer reads it in My Tickets, and the ticket now waits for
+        // them.
+        $this->recordOnLinkedTicket(
+            TicketType::Extension,
+            $extensionId,
+            Text::sprintf('COM_JED_TICKET_REJECTED_SUBJECT', $reasonCode, $reasonTitle),
+            '<p>' . Text::sprintf(
+                'COM_JED_TICKET_REJECTED_BODY',
+                htmlspecialchars((string) $liveTable->name, ENT_QUOTES, 'UTF-8'),
+                htmlspecialchars($reasonCode . ' - ' . $reasonTitle, ENT_QUOTES, 'UTF-8')
+            ) . '</p>'
+            . ($notes !== '' ? '<p>' . nl2br(htmlspecialchars($notes, ENT_QUOTES, 'UTF-8')) . '</p>' : ''),
+            1
+        );
+
         $this->logListingDecision(
             JedActionLog::EXTENSION_REJECT,
             $extensionId,
@@ -446,6 +490,10 @@ class ExtensionModel extends AdminModel
                 ->where($db->quoteName('extension_id') . ' = :eid')
                 ->where($db->quoteName('active') . ' = 1')
                 ->where($db->quoteName('approved_time') . ' IS NULL')
+                // A revision that already says "approved" is not waiting for anything - in
+                // practice the migration's baseline of a JED3 listing that was approved without a
+                // recorded time. New revisions are always written undecided (save()).
+                ->where('COALESCE(' . $db->quoteName('approved') . ', 0) <> 1')
                 ->order($db->quoteName('id') . ' DESC')
                 ->bind(':eid', $extensionId, ParameterType::INTEGER),
             0,
@@ -462,16 +510,24 @@ class ExtensionModel extends AdminModel
      * template registered falls back to the generic one.
      *
      * @param int    $extensionId The extension id.
-     * @param bool   $approved    Whether the listing was approved.
-     * @param string $reasonCode  The rejection reason code, empty on approval.
-     * @param string $notes       Free text for the developer.
+     * @param bool   $approved      Whether the listing was approved.
+     * @param string $reasonCode    The rejection reason code, empty on approval.
+     * @param string $notes         Free text for the developer.
+     * @param bool   $firstApproval For an approval: whether this put the listing online for the
+     *                              first time (listing_approved) or approved an edit to a listing
+     *                              that was already listed (listing_update_approved).
      *
      * @return void
      *
      * @since 4.0.0
      */
-    private function notifyDeveloperOfDecision(int $extensionId, bool $approved, string $reasonCode, string $notes): void
-    {
+    private function notifyDeveloperOfDecision(
+        int $extensionId,
+        bool $approved,
+        string $reasonCode,
+        string $notes,
+        bool $firstApproval = true
+    ): void {
         $db = $this->getDatabase();
 
         $listing = $db->setQuery(
@@ -684,6 +740,17 @@ class ExtensionModel extends AdminModel
             return false;
         }
 
+        // The owner is chosen when the team creates a listing, and changes afterwards only through
+        // a transfer (the Ownership tab), which notifies both parties, cancels an open handover and
+        // is logged. save() and approve() ignore the field for an existing listing accordingly.
+        if ((int) Factory::getApplication()->getUserState('com_jed.edit.extension.live_id') > 0) {
+            $form->setFieldAttribute('owner', 'readonly', 'true');
+            $form->setFieldAttribute('owner', 'description', 'COM_JED_EXTENSION_OWNER_READONLY_DESC');
+            // Same for the organisation (PRD-09): moving a listing is a transfer.
+            $form->setFieldAttribute('organisation_id', 'readonly', 'true');
+            $form->setFieldAttribute('organisation_id', 'filter', 'unset');
+        }
+
         return $form;
     }
 
@@ -761,28 +828,27 @@ class ExtensionModel extends AdminModel
     }
 
     /**
-     * Load the maintainers for an extension from #__jed_extensions_maintainers.
+     * The organisation that owns the listing, with its active members (PRD-09). Replaces the
+     * per-listing maintainer list.
      *
-     * @param int $extensionId The extension id to load maintainers for.
+     * @param int|null $extensionId The listing; the one being edited when null.
      *
-     * @return array
+     * @return object|null  The organisation row with a `members` array, or null.
      *
-     * @since 4.0.0
+     * @since 4.1.0
      */
-    public function getMaintainers(?int $extensionId = null): array
+    public function getOrganisation(?int $extensionId = null): ?object
     {
         $extensionId = (!empty($extensionId)) ? $extensionId : (int) $this->getState($this->getName() . '.id');
+        $service     = new OrganisationService($this->getDatabase());
+        $orgId       = $service->organisationIdOfExtension((int) $extensionId);
+        $org         = $orgId !== null ? $service->find($orgId) : null;
 
-        $db    = $this->getDatabase();
-        $query = $db->getQuery(true)
-            ->select($db->quoteName(['m.user_id', 'u.name', 'u.username']))
-            ->from($db->quoteName('#__jed_extensions_maintainers', 'm'))
-            ->leftJoin($db->quoteName('#__users', 'u'), $db->quoteName('u.id') . ' = ' . $db->quoteName('m.user_id'))
-            ->where($db->quoteName('m.extension_id') . ' = :extensionId')
-            ->bind(':extensionId', $extensionId, ParameterType::INTEGER)
-            ->order($db->quoteName('u.name') . ' ASC');
+        if ($org !== null) {
+            $org->members = $service->members((int) $org->id, [MembershipState::ACTIVE]);
+        }
 
-        return $db->setQuery($query)->loadObjectList() ?: [];
+        return $org;
     }
 
     /**
@@ -1216,15 +1282,45 @@ class ExtensionModel extends AdminModel
 
         $categories = (array) ($data['categories'] ?? []);
 
+        $db = $this->getDatabase();
+
+        // The revision records the owner the listing has *now* - never a value from the form, which
+        // is read-only for an existing listing (see getForm()). approve() does not promote it
+        // either, but a revision should still say truthfully whose listing it was written for.
+        $liveOwner = $db->setQuery(
+            $db->getQuery(true)
+                ->select($db->quoteName('owner'))
+                ->from($db->quoteName('#__jed_extensions'))
+                ->where($db->quoteName('id') . ' = :eid')
+                ->bind(':eid', $extensionId, ParameterType::INTEGER)
+        )->loadResult();
+
+        if ($liveOwner !== null) {
+            $data['owner'] = (int) $liveOwner;
+        }
+
+        // Same for the organisation (PRD-09): the revision says which one owned the listing when
+        // it was written. Never from the form - the field is read-only for an existing listing.
+        $data['organisation_id'] = OrganisationAccess::organisationIdOf($extensionId);
+
         // Force a new INSERT rather than an UPDATE of an existing history entry
         $data['id']           = 0;
         $data['extension_id'] = $extensionId;
         $data['active']       = 1;
         unset($data['created']); // ExtensionHistoryTable::bind() sets this for new rows
 
+        // A new revision is undecided, whoever wrote it. The form's Approval tab is loaded from the
+        // previous revision, so without this a team member's edit to an approved listing carried
+        // that revision's verdict along - and a revision that already looks decided is never
+        // offered for approval (getPendingHistoryId()), so the edit could not go live.
+        $data['approved']        = 0;
+        $data['approved_time']   = null;
+        $data['approved_by']     = null;
+        $data['approved_reason'] = '';
+        $data['approved_notes']  = '';
+
         // Only one history entry may be active per extension; deactivate the rest
         // before inserting the new (active) one.
-        $db = $this->getDatabase();
         $db->setQuery(
             $db->getQuery(true)
                 ->update($db->quoteName('#__jed_extensions_history'))
@@ -1249,7 +1345,6 @@ class ExtensionModel extends AdminModel
         $rawPost = (array) Factory::getApplication()->getInput()->post->get('jform', [], 'array');
 
         $this->storeCategories($extensionId, $categories);
-        $this->storeMaintainers($extensionId, (array) ($data['maintainer'] ?? []));
         $this->storeTags($extensionId, (array) ($data['tags'] ?? []));
         $this->deleteMarkedUploads($extensionId, (array) ($rawPost['deleteImages'] ?? []), '#__jed_extensions_images');
         $this->deleteMarkedUploads($extensionId, (array) ($rawPost['deleteFiles'] ?? []), '#__jed_extensions_files');
@@ -1275,6 +1370,15 @@ class ExtensionModel extends AdminModel
     {
         $user = Factory::getApplication()->getIdentity();
 
+        // PRD-09: a listing the team creates belongs to an organisation - the one picked on the
+        // form, or the personal organisation of the user picked as owner (created if needed).
+        $organisations  = new OrganisationService($this->getDatabase());
+        $organisationId = (int) ($data['organisation_id'] ?? 0);
+
+        if ($organisationId <= 0 || $organisations->find($organisationId) === null) {
+            $organisationId = (int) $organisations->personalOrganisationFor(!empty($data['owner']) ? (int) $data['owner'] : (int) $user->id);
+        }
+
         /** @var ExtensionTable $table */
         $table = $this->getTable('Extension');
         $table->setUseExceptions(true);
@@ -1291,6 +1395,9 @@ class ExtensionModel extends AdminModel
         $table->save($liveData);
 
         $extensionId = (int) $table->id;
+
+        // Sets organisation_id and makes `owner` the organisation's primary contact.
+        $organisations->assignListing($extensionId, $organisationId);
 
         $this->setState($this->getName() . '.id', $extensionId);
 
