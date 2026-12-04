@@ -29,7 +29,6 @@ use Joomla\CMS\Mail\MailTemplate;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\User;
-use Joomla\Component\Mails\Administrator\Model\TemplateModel;
 use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
@@ -81,15 +80,6 @@ class JedHelper
         }
     }
 
-    public static function getMailTemplate( string $ticketId): stdClass
-    {
-        $db       = Factory::getContainer()->get(DatabaseDriver::class);
-        $query = $db->getQuery(true)->select('a.*')->from('#__mail_templates as a')->where('a.template_id = ' . $db->quote($ticketId))->where('a.extension = "com_jed"');
-        $db->setQuery($query);
-        return $db->loadObject();
-//        return $result;//->body;
-    }
-
     /**
      * Sends a Joomla mail template (#__mail_templates) to the given recipient and returns the
      * rendered template row, so the caller can keep a copy of what was sent (e.g. as an
@@ -105,7 +95,14 @@ class JedHelper
      */
     public static function sendMailTemplate(string $templateId, User\User $recipient): ?object
     {
-        $mailtemplate = new MailTemplate($templateId, '');
+        $language = Factory::getApplication()->getLanguage()->getTag();
+        $mail     = MailTemplate::getTemplate($templateId, $language);
+
+        if ($mail === null) {
+            return null;
+        }
+
+        $mailtemplate = new MailTemplate($templateId, $language);
         $mailtemplate->addRecipient($recipient->email, $recipient->name);
         $mailtemplate->send();
 

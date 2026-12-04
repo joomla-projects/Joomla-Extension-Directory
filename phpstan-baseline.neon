@@ -9,6 +9,45 @@ parameters:
 			'''
 			identifier: method.deprecated
 			count: 1
+			path: src/administrator/components/com_abandonware/src/Model/CaseModel.php
+
+		-
+			message: '#^Call to static method check\(\) on an unknown class Joomla\\Component\\Jedchecker\\Administrator\\Api\\CheckerApi\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/administrator/components/com_jed/src/Checker/JedCheckerService.php
+
+		-
+			message: '''
+				#^Call to deprecated method getError\(\) of class Joomla\\CMS\\MVC\\Model\\BaseModel\:
+				3\.1\.4 will be removed in 7\.0
+				             Will be removed without replacement
+				             Catch thrown Exceptions instead of getError$#
+			'''
+			identifier: method.deprecated
+			count: 1
+			path: src/administrator/components/com_jed/src/Controller/TicketController.php
+
+		-
+			message: '''
+				#^Call to deprecated method setError\(\) of class Joomla\\CMS\\MVC\\Model\\BaseModel\:
+				3\.1\.4 will be removed in 7\.0
+				             Will be removed without replacement
+				             Throw an Exception instead of using setError$#
+			'''
+			identifier: method.deprecated
+			count: 1
+			path: src/administrator/components/com_jed/src/Model/OrganisationModel.php
+
+		-
+			message: '''
+				#^Call to deprecated method setError\(\) of class Joomla\\CMS\\MVC\\Model\\BaseModel\:
+				3\.1\.4 will be removed in 7\.0
+				             Will be removed without replacement
+				             Throw an Exception instead of using setError$#
+			'''
+			identifier: method.deprecated
+			count: 1
 			path: src/administrator/components/com_jed/src/Model/TicketinternalnoteModel.php
 
 		-
@@ -20,6 +59,17 @@ parameters:
 			identifier: method.deprecatedInterface
 			count: 1
 			path: src/administrator/components/com_jed/src/Service/ScoreCalculationService.php
+
+		-
+			message: '''
+				#^Call to deprecated method getInstance\(\) of class Joomla\\CMS\\Form\\Form\:
+				4\.3 will be removed in 7\.0
+				             Use the FormFactory service from the container
+				             Example\: Factory\:\:getContainer\(\)\-\>get\(FormFactoryInterface\:\:class\)\-\>createForm\(\$name, \$options\);$#
+			'''
+			identifier: staticMethod.deprecated
+			count: 1
+			path: src/administrator/components/com_jed/tmpl/organisation/edit.php
 
 		-
 			message: '#^Instantiated class Webklex\\PHPIMAP\\ClientManager not found\.$#'
@@ -35,7 +85,7 @@ parameters:
 				             Throw an Exception instead of using setError$#
 			'''
 			identifier: method.deprecated
-			count: 3
+			count: 4
 			path: src/administrator/components/com_vel/src/Model/AdvisoryModel.php
 
 		-
@@ -64,6 +114,16 @@ parameters:
 			identifier: property.uninitializedReadonly
 			count: 1
 			path: src/components/com_jed/src/Field/ForeignkeyField.php
+
+		-
+			message: '''
+				#^Call to deprecated method getTemplate\(\) of class Joomla\\CMS\\Mail\\MailTemplate\:
+				6\.2\.0 this will be removed without replacement in 8\.0
+				            Use \$app\-\>bootComponent\('com_mails'\)\-\>getMVCFactory\(\)\-\>createModel\('Template', 'Administrator'\)\-\>getItem\(\); instead$#
+			'''
+			identifier: staticMethod.deprecated
+			count: 1
+			path: src/components/com_jed/src/Helper/JedHelper.php
 
 		-
 			message: '''
@@ -96,6 +156,152 @@ parameters:
 
 		-
 			message: '''
+				#^Call to deprecated method setDispatcher\(\) of class Joomla\\Plugin\\SampleData\\Jed\\Extension\\Jed\:
+				5\.2 will be removed in 7\.0
+				             Plugin should implement DispatcherAwareInterface on its own, when it is needed\.$#
+			'''
+			identifier: method.deprecated
+			count: 2
+			path: src/plugins/sampledata/jed/services/provider.php
+
+		-
+			message: '''
+				#^Call to deprecated method getDispatcher\(\) of class Joomla\\Plugin\\SampleData\\Jed\\Extension\\Jed\:
+				5\.2 will be removed in 7\.0
+				             Plugin should implement DispatcherAwareInterface on its own, when it is needed\.$#
+			'''
+			identifier: method.deprecated
+			count: 1
+			path: src/plugins/sampledata/jed/src/Extension/Jed.php
+
+		-
+			message: '''
+				#^Call to deprecated method getError\(\) of class Joomla\\CMS\\MVC\\Model\\BaseModel\:
+				3\.1\.4 will be removed in 7\.0
+				             Will be removed without replacement
+				             Catch thrown Exceptions instead of getError$#
+			'''
+			identifier: method.deprecated
+			count: 4
+			path: src/plugins/sampledata/jed_knowledgebase/src/Extension/JedKnowledgebase.php
+
+		-
+			message: '''
+				#^Call to deprecated method getError\(\) of class Joomla\\CMS\\MVC\\Model\\BaseModel\:
+				3\.1\.4 will be removed in 7\.0
+				             Will be removed without replacement
+				             Catch thrown Exceptions instead of getError$#
+			'''
+			identifier: method.deprecated
+			count: 5
+			path: src/plugins/sampledata/jed_menu/src/Extension/JedMenu.php
+
+		-
+			message: '''
+				#^Call to deprecated method getError\(\) of class Joomla\\CMS\\Table\\Table\:
+				3\.1\.4 will be removed in 7\.0
+				             Will be removed without replacement
+				             Catch thrown Exceptions instead of getError$#
+			'''
+			identifier: method.deprecated
+			count: 1
+			path: src/plugins/sampledata/jed_menu/src/Extension/JedMenu.php
+
+		-
+			message: '#^Use of constant FILTER_SANITIZE_STRING is deprecated\.$#'
+			identifier: constant.deprecated
+			count: 2
+			path: src/templates/joomla/cdn/renderer.php
+
+		-
+			message: '#^Access to protected property Joomla\\CMS\\Document\\ErrorDocument\:\:\$_error\.$#'
+			identifier: property.protected
+			count: 6
+			path: src/templates/joomla/error.php
+
+		-
+			message: '''
+				#^Call to deprecated method register\(\) of class JLoader\:
+				4\.3 will be removed in 7\.0
+				             Classes should be autoloaded\. Use JLoader\:\:registerPrefix\(\) or JLoader\:\:registerNamespace\(\) to
+				             register an autoloader for your files\.$#
+			'''
+			identifier: staticMethod.deprecated
+			count: 1
+			path: src/templates/joomla/error.php
+
+		-
+			message: '''
+				#^Call to deprecated method getCache\(\) of class Joomla\\CMS\\Factory\:
+				4\.3 will be removed in 7\.0
+				             Use the cache controller factory instead
+				             Example\:
+				             Factory\:\:getContainer\(\)\-\>get\(CacheControllerFactoryInterface\:\:class\)\-\>createCacheController\(\$handler, \$options\);$#
+			'''
+			identifier: staticMethod.deprecated
+			count: 1
+			path: src/templates/joomla/helpers/template.php
+
+		-
+			message: '''
+				#^Call to deprecated method getUser\(\) of class Joomla\\CMS\\Factory\:
+				4\.3 will be removed in 7\.0
+				             Load the user service from the dependency injection container or get from the application object
+				             Example\:
+				             Factory\:\:getApplication\(\)\-\>getIdentity\(\);$#
+			'''
+			identifier: staticMethod.deprecated
+			count: 3
+			path: src/templates/joomla/helpers/template.php
+
+		-
+			message: '''
+				#^Call to deprecated method register\(\) of class JLoader\:
+				4\.3 will be removed in 7\.0
+				             Classes should be autoloaded\. Use JLoader\:\:registerPrefix\(\) or JLoader\:\:registerNamespace\(\) to
+				             register an autoloader for your files\.$#
+			'''
+			identifier: staticMethod.deprecated
+			count: 1
+			path: src/templates/joomla/helpers/template.php
+
+		-
+			message: '#^Call to static method getItems\(\) on an unknown class UsersHelperRoute\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/templates/joomla/helpers/template.php
+
+		-
+			message: '#^Call to static method getLoginRoute\(\) on an unknown class UsersHelperRoute\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/templates/joomla/helpers/template.php
+
+		-
+			message: '''
+				#^Call to deprecated method getUser\(\) of class Joomla\\CMS\\Factory\:
+				4\.3 will be removed in 7\.0
+				             Load the user service from the dependency injection container or get from the application object
+				             Example\:
+				             Factory\:\:getApplication\(\)\-\>getIdentity\(\);$#
+			'''
+			identifier: staticMethod.deprecated
+			count: 1
+			path: src/templates/joomla/html/layouts/joomla/content/tags.php
+
+		-
+			message: '''
+				#^Call to deprecated method register\(\) of class JLoader\:
+				4\.3 will be removed in 7\.0
+				             Classes should be autoloaded\. Use JLoader\:\:registerPrefix\(\) or JLoader\:\:registerNamespace\(\) to
+				             register an autoloader for your files\.$#
+			'''
+			identifier: staticMethod.deprecated
+			count: 1
+			path: src/templates/joomla/index.php
+
+		-
+			message: '''
 				#^Call to deprecated method getDbo\(\) of class Joomla\\CMS\\Factory\:
 				4\.3 will be removed in 7\.0
 				             Use the database service in the DI container
@@ -104,14 +310,4 @@ parameters:
 			'''
 			identifier: staticMethod.deprecated
 			count: 1
-			path: src/plugins/sampledata/jed/jed.php
-
-		-
-			message: '''
-				#^Call to deprecated method getDispatcher\(\) of class Joomla\\CMS\\Plugin\\CMSPlugin\:
-				5\.2 will be removed in 7\.0
-				             Plugin should implement DispatcherAwareInterface on its own, when it is needed\.$#
-			'''
-			identifier: method.deprecated
-			count: 1
-			path: src/plugins/sampledata/jed/jed.php
+			path: src/templates/joomla/script.php

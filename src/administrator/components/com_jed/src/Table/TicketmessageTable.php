@@ -72,7 +72,8 @@ class TicketmessageTable extends Table
     {
         $date = Factory::getDate();
 
-        if ($src['id'] == 0 && empty($src['created_by'])) {
+        // An explicit 0 is kept: it marks a message written by the system.
+        if ($src['id'] == 0 && empty($src['created_by']) && ($src['created_by'] ?? null) !== 0) {
             $src['created_by'] = Factory::getApplication()->getIdentity()->id;
         }
 

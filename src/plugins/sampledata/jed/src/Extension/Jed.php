@@ -176,6 +176,9 @@ final class Jed extends CMSPlugin implements SubscriberInterface, UserFactoryAwa
         $db      = $this->getDatabase();
         $session = $app->getSession();
 
+        // The form token contains the user id, so the one on the open page stops matching.
+        $session->set('plg_sampledata_jed.token', Session::getFormToken());
+
         $user = $this->getUserFactory()->loadUserById(5);
 
         $session->set('user', $user);
@@ -348,7 +351,16 @@ final class Jed extends CMSPlugin implements SubscriberInterface, UserFactoryAwa
      */
     private function isOurRequest(): bool
     {
-        if (!Session::checkToken('get') || $this->getApplication()->getInput()->get('type') !== $this->_name) {
+        $app = $this->getApplication();
+
+        if ($app->getInput()->get('type') !== $this->_name) {
+            return false;
+        }
+
+        // The token from before step 1 renumbered the user, see followRenumberedUserInSession().
+        $token = (string) $app->getSession()->get('plg_sampledata_jed.token', '');
+
+        if (!Session::checkToken('get') && ($token === '' || !$app->getInput()->get->get($token, '', 'alnum'))) {
             return false;
         }
 
