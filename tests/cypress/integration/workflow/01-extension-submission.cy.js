@@ -47,7 +47,7 @@ describe('Workflow part 1: extension owner registers and submits a new extension
     // extension out of them. Use the wizard's manual-entry path instead, which needs no
     // external repository at all.
     cy.visit('index.php?option=com_jed&view=newextension')
-    cy.get('.newextension-picker .newextension-manual a').click()
+    cy.contains('.newextension-picker a', 'Fill in the form by hand').click()
 
     cy.get('#jform_name', { timeout: 10000 }).type(state.extensionName)
 
@@ -72,6 +72,7 @@ describe('Workflow part 1: extension owner registers and submits a new extension
       }
     })
 
+    cy.fillRequiredListingFields()
     cy.get('#form-newextension button[type=submit]').click()
 
     // NewextensionController::save() redirects into the (edit-only) Extensionform view for

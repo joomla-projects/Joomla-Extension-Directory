@@ -72,10 +72,11 @@ describe('Workflow part 6: extension detail page', { testIsolation: false }, () 
     })
   })
 
-  it('renders no outbound button while every URL column is empty', () => {
+  // The licence link is required on a new listing, so it is never empty here.
+  it('renders no outbound button while its URL column is empty', () => {
     openDetail()
 
-    links.forEach(({ key }) => {
+    links.filter(({ key }) => key !== 'license').forEach(({ key }) => {
       cy.get(`.jed-link--${key}`).should('not.exist')
     })
 

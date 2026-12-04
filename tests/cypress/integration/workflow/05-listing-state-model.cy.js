@@ -86,7 +86,7 @@ describe('Workflow part 5: listing state model', { testIsolation: false }, () =>
 
     cy.request({ url: detailUrl(), failOnStatusCode: false }).then((response) => {
       // The reason's title and code are public...
-      expect(response.body).to.contain('currently blocked')
+      expect(response.body).to.contain('currently unavailable')
       expect(response.body).to.contain('Use of the Joomla trademark')
       expect(response.body).to.contain('TM2')
 

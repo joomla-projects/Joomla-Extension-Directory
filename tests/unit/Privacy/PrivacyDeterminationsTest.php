@@ -50,25 +50,6 @@ final class PrivacyDeterminationsTest extends TestCase
     }
 
     /**
-     * Every table com_tickets installs has exactly one determination.
-     *
-     * @return void
-     *
-     * @since 4.0.0
-     */
-    public function testEveryTicketTableHasADetermination(): void
-    {
-        $this->assertSameTables(
-            $this->tablesIn(self::ROOT . '/src/administrator/components/com_tickets/sql/install.mysql.utf8.sql'),
-            array_merge(
-                array_keys(TicketPrivacyService::IN_SCOPE),
-                array_keys(TicketPrivacyService::OUT_OF_SCOPE)
-            ),
-            'com_tickets'
-        );
-    }
-
-    /**
      * A table is either in scope or out of it, never both.
      *
      * @return void
@@ -118,8 +99,7 @@ final class PrivacyDeterminationsTest extends TestCase
      */
     public function testEveryReasonHasWording(): void
     {
-        $jedStrings     = file_get_contents(self::ROOT . '/src/administrator/components/com_jed/language/en-GB/com_jed.ini');
-        $ticketStrings  = file_get_contents(self::ROOT . '/src/administrator/components/com_tickets/language/en-GB/com_tickets.ini');
+        $jedStrings = file_get_contents(self::ROOT . '/src/administrator/components/com_jed/language/en-GB/com_jed.ini');
 
         $keys = array_merge(
             array_column(PrivacyDeterminations::IN_SCOPE, 'reason'),
@@ -128,15 +108,6 @@ final class PrivacyDeterminationsTest extends TestCase
 
         foreach ($keys as $key) {
             $this->assertStringContainsString($key . '=', $jedStrings, $key . ' has no wording in com_jed.ini.');
-        }
-
-        $ticketKeys = array_merge(
-            array_column(TicketPrivacyService::IN_SCOPE, 'reason'),
-            array_values(TicketPrivacyService::OUT_OF_SCOPE)
-        );
-
-        foreach ($ticketKeys as $key) {
-            $this->assertStringContainsString($key . '=', $ticketStrings, $key . ' has no wording in com_tickets.ini.');
         }
     }
 

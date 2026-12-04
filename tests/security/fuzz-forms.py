@@ -118,9 +118,9 @@ def main():
         if ERROR_TEXT.search(body):
             findings.append(f'review form / {name}: response contains error text')
 
-        t = token(get('index.php?option=com_tickets&view=ticketform&layout=edit')[1])
-        _, body = post('index.php?option=com_tickets&task=ticketform.save', {
-            'option': 'com_tickets', 'task': 'ticketform.save', t: '1', 'jform[id]': '0', 'jform[ticket_category_type]': '0',
+        t = token(get('index.php?option=com_jed&view=ticketform&layout=edit')[1])
+        _, body = post('index.php?option=com_jed&task=ticketform.save', {
+            'option': 'com_jed', 'task': 'ticketform.save', t: '1', 'jform[id]': '0', 'jform[ticket_category_type]': '0',
             'jform[ticket_subject]': value, 'jform[ticket_text]': value,
         })
         runs += 1
@@ -132,11 +132,11 @@ def main():
     review = sql(f"select id from {a.prefix}jed_reviews where created_by={uid} order by id desc limit 1")
     ticket = sql(f"select id from {a.prefix}jed_tickets where created_by={uid} order by id desc limit 1")
     pages = [f'index.php?option=com_jed&view=extension&catid={cat_id}&id={ext_id}', 'index.php?option=com_jed&view=reviews',
-             'index.php?option=com_jed&view=dashboard', 'index.php?option=com_tickets&view=tickets']
+             'index.php?option=com_jed&view=dashboard', 'index.php?option=com_jed&view=tickets']
     if review:
         pages.append(f'index.php?option=com_jed&view=review&id={review}')
     if ticket:
-        pages.append(f'index.php?option=com_tickets&view=ticket&id={ticket}')
+        pages.append(f'index.php?option=com_jed&view=ticket&id={ticket}')
     for path in pages:
         body = get(path)[1]
         for pattern in RAW_MARKUP:

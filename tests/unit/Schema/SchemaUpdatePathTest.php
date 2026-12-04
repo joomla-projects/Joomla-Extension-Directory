@@ -41,7 +41,6 @@ final class SchemaUpdatePathTest extends TestCase
      */
     private const COMPONENTS = [
         'com_jed'         => 'jed.xml',
-        'com_tickets'     => 'tickets.xml',
         'com_abandonware' => 'abandonware.xml',
     ];
 

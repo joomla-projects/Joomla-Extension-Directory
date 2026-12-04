@@ -114,7 +114,7 @@ final class StepPlanTest extends TestCase
         $this->assertSame(
             1,
             preg_match('/private const ' . preg_quote($name, '/') . '\s*=\s*(\d+);/', $source, $m),
-            $name . ' is not declared as a plain integer constant in jed_migrate.php.'
+            $name . ' is not declared as a plain integer constant in JedMigrate.php.'
         );
 
         return (int) $m[1];
@@ -129,7 +129,7 @@ final class StepPlanTest extends TestCase
      */
     private function source(): string
     {
-        $file = self::PLUGIN . '/jed_migrate.php';
+        $file = self::PLUGIN . '/src/Extension/JedMigrate.php';
 
         $this->assertFileExists($file);
 
@@ -151,66 +151,50 @@ final class StepPlanTest extends TestCase
     }
 
     /**
-     * Every step number in the plan has the dispatch method the sample-data API will call, and
-     * there is no method for a step the plan does not have.
+     * The plugin subscribes to every step event, the optional steps included, and the handler
+     * takes the step number from the event name.
      *
-     * The second half matters as much as the first: a leftover method for a step that no longer
-     * exists makes the module request a step the plugin answers with "missing file", which reads
-     * like a broken installation rather than like a stale method.
+     * A step with no subscription is never run, and the run still looks finished.
      *
      * @return void
      *
      * @since 4.0.0
      */
-    public function testEveryStepHasItsDispatchMethod(): void
+    public function testEveryStepIsSubscribed(): void
     {
         $source = $this->source();
 
-        preg_match_all('/public function onAjaxSampledataApplyStep(\d+)\(\)/', $source, $matches);
-
-        $declared = array_map('intval', $matches[1]);
-        $expected = array_keys($this->plan());
-
-        sort($declared);
-        sort($expected);
-
-        $this->assertSame(
-            $expected,
-            $declared,
-            'The onAjaxSampledataApplyStepN methods do not match the steps the plan defines.'
+        $this->assertStringContainsString(
+            'for ($step = 1; $step <= self::STEP_COUNT + self::OPTIONAL_STEP_COUNT; $step++)',
+            $source
         );
+        $this->assertStringContainsString(
+            '$step = (int) substr($event->getName(), \strlen(self::STEP_EVENT));',
+            $source
+        );
+        $this->assertStringContainsString('$event->addResult($this->applyStep($step));', $source);
     }
 
     /**
-     * Each dispatch method applies its own step number.
+     * The optional steps are counted, and the overview counts the steps of the real plan.
      *
-     * A copy-paste slip here - onAjaxSampledataApplyStep41() calling applyStep(40) - runs one step
-     * twice and skips another, and every one of them still reports success.
+     * With a fixed count the run would stop one step early when com_vel is installed, before the
+     * cleanup.
      *
      * @return void
      *
      * @since 4.0.0
      */
-    public function testEachDispatchMethodAppliesItsOwnStep(): void
+    public function testOptionalStepsAreCounted(): void
     {
         $source = $this->source();
 
-        preg_match_all(
-            '/public function onAjaxSampledataApplyStep(\d+)\(\)\s*\{\s*return \$this->applyStep\((\d+)\);/',
-            $source,
-            $matches,
-            PREG_SET_ORDER
+        $this->assertSame(
+            $this->constant('OPTIONAL_STEP_COUNT'),
+            preg_match_all('/if \(\$this->tableExists\([^)]*\)\) \{\s*\$plan\[/', $source),
+            'OPTIONAL_STEP_COUNT does not match the conditional steps in stepPlan().'
         );
-
-        $this->assertCount(
-            \count($this->plan()),
-            $matches,
-            'Not every dispatch method is a plain "return $this->applyStep(N);".'
-        );
-
-        foreach ($matches as $match) {
-            $this->assertSame($match[1], $match[2], 'onAjaxSampledataApplyStep' . $match[1] . '() applies a different step.');
-        }
+        $this->assertMatchesRegularExpression('/->steps\s*=\s*\\\\?count\(\$this->stepPlan\(\)\);/', $source);
     }
 
     /**
@@ -267,6 +251,9 @@ final class StepPlanTest extends TestCase
         // step1.sql .. step10.sql are built by a loop and appear once as a concatenation, so the
         // literal list starts after them.
         $expected = array_values(array_unique(array_slice($this->plan(), 10, null, true)));
+
+        // The VEL step only runs with com_vel installed, so it is not in plan().
+        array_splice($expected, (int) array_search('linked.sql', $expected, true), 0, ['vel_reports.sql']);
 
         $this->assertSame($expected, $matches[1], 'stepPlan() names its SQL files in a different order than the plan.');
     }
