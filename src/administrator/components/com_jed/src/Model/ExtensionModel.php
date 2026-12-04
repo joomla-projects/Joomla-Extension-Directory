@@ -331,10 +331,6 @@ class ExtensionModel extends AdminModel
 
         $liveTable->bind($liveData);
 
-        if ($firstApproval) {
-            $liveTable->state = 1;
-        }
-
         $liveTable->check();
         $liveTable->store();
 
@@ -348,7 +344,7 @@ class ExtensionModel extends AdminModel
         // still holds whatever was public before this decision.
         $this->announceListingChange($liveTable);
 
-        $this->notifyDeveloperOfDecision($extensionId, true, '', '', $firstApproval);
+        $this->notifyDeveloperOfDecision($extensionId, true, '', '');
         $this->logListingDecision(JedActionLog::EXTENSION_APPROVE, $extensionId, (string) $liveTable->name);
     }
 
@@ -513,9 +509,6 @@ class ExtensionModel extends AdminModel
      * @param bool   $approved      Whether the listing was approved.
      * @param string $reasonCode    The rejection reason code, empty on approval.
      * @param string $notes         Free text for the developer.
-     * @param bool   $firstApproval For an approval: whether this put the listing online for the
-     *                              first time (listing_approved) or approved an edit to a listing
-     *                              that was already listed (listing_update_approved).
      *
      * @return void
      *
@@ -525,8 +518,7 @@ class ExtensionModel extends AdminModel
         int $extensionId,
         bool $approved,
         string $reasonCode,
-        string $notes,
-        bool $firstApproval = true
+        string $notes
     ): void {
         $db = $this->getDatabase();
 
