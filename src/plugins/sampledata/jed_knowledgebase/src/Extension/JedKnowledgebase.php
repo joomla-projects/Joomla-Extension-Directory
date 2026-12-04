@@ -242,7 +242,7 @@ final class JedKnowledgebase extends CMSPlugin implements SubscriberInterface
     {
         $app = $this->getApplication();
 
-        if (!Session::checkToken('get') || $app->getInput()->get('type') !== $this->_name) {
+        if (!$this->hasValidToken() || $app->getInput()->get('type') !== $this->_name) {
             return;
         }
 
@@ -1288,5 +1288,25 @@ final class JedKnowledgebase extends CMSPlugin implements SubscriberInterface
     private function response(bool $success, string $message): array
     {
         return ['success' => $success, 'message' => $message];
+    }
+
+    /**
+     * Whether the request carries a valid token.
+     *
+     * plg_sampledata_jed renumbers the user, which changes the token; it keeps the one of the open page.
+     *
+     * @return  boolean
+     *
+     * @since   4.0.0
+     */
+    private function hasValidToken(): bool
+    {
+        if (Session::checkToken('get')) {
+            return true;
+        }
+
+        $token = (string) $this->getApplication()->getSession()->get('plg_sampledata_jed.token', '');
+
+        return $token !== '' && (bool) $this->getApplication()->getInput()->get->get($token, '', 'alnum');
     }
 }
