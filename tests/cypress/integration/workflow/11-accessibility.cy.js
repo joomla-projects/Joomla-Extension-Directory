@@ -8,7 +8,7 @@ import 'cypress-axe'
  * elements it hit and the first selector, so the log says what to fix.
  */
 
-const siteUrl = (path) => `${Cypress.config('baseUrl')}${path}`
+const siteUrl = (path) => `${Cypress.config('baseUrl').replace(/\/?$/, '/')}${path}`
 
 const scan = () => {
   cy.injectAxe()

@@ -18,6 +18,7 @@ namespace Jed\Component\Jed\Administrator\Model;
 
 use Exception;
 use Jed\Component\Jed\Administrator\Checker\JedCheckerService;
+use Jed\Component\Jed\Administrator\Checker\JedCheckerStatus;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Language\Text;
@@ -50,6 +51,13 @@ class TicketModel extends AdminModel
      * @since 4.0.0
      */
     protected $item = null;
+    /**
+     * Default ticket id
+     *
+     * @var   int
+     * @since 4.0.0
+     **/
+    private int $id = -1;
 
     /**
      * @var   int  Linked Item Type
@@ -237,13 +245,15 @@ class TicketModel extends AdminModel
                 ->bind(':uid', $creatorId, ParameterType::INTEGER)
         )->loadObject() : null;
 
-        // Owned or created: the owner is the person answerable for a listing, created_by is
-        // who typed it in, and a ticket can be about either relationship.
+        // Owned, created, or looked after through an organisation (PRD-09): the owner is the
+        // person answerable for a listing, created_by is who typed it in, membership is who may
+        // act on it - and a ticket can be about any of those relationships.
         $extensions = $creatorId > 0 ? (array) $db->setQuery(
             $db->getQuery(true)
                 ->select($db->quoteName(['a.id', 'a.name', 'a.extension_version', 'a.state', 'a.approved', 'a.blocked', 'a.deleted', 'a.created', 'a.modified', 'a.owner']))
                 ->from($db->quoteName('#__jed_extensions', 'a'))
-                ->where('(' . $db->quoteName('a.owner') . ' = :owner OR ' . $db->quoteName('a.created_by') . ' = :creator)')
+                ->where('(' . $db->quoteName('a.owner') . ' = :owner OR ' . $db->quoteName('a.created_by') . ' = :creator OR '
+                    . \Jed\Component\Jed\Administrator\Organisation\OrganisationAccess::memberCondition($db, 'a', $creatorId) . ')')
                 ->bind([':owner', ':creator'], $creatorId, ParameterType::INTEGER)
                 ->order($db->quoteName('a.modified') . ' DESC, ' . $db->quoteName('a.id') . ' DESC')
         )->loadObjectList() : [];
@@ -332,7 +342,7 @@ class TicketModel extends AdminModel
      * @param int $extensionId The listing.
      * @param int $ticketId    The ticket.
      *
-     * @return array{available: bool, package: ?array, result: ?array, error: ?string, audit: ?object}
+     * @return array{available: bool, status: string, message: string, version: ?string, package: ?array, result: ?array, error: ?string, audit: ?object}
      *
      * @since 4.0.0
      */
@@ -360,8 +370,13 @@ class TicketModel extends AdminModel
             )->loadObject();
         }
 
+        $status = $service->status();
+
         return [
-                'available' => $service->isAvailable(),
+                'available' => $status === JedCheckerStatus::Available,
+                'status'    => $status->value,
+                'message'   => $service->statusMessage($status),
+                'version'   => $service->version(),
                 'package'   => $service->describePackage($extensionId),
                 'result'    => isset($stored['result']) && \is_array($stored['result']) ? $stored['result'] : null,
                 'error'     => isset($stored['error']) ? (string) $stored['error'] : null,
@@ -372,5 +387,31 @@ class TicketModel extends AdminModel
     public function getDB(): DatabaseInterface
     {
         return $this->getDatabase();
+    }
+
+    public function getTicketId(): int
+    {
+        return $this->id;
+    }
+
+    /**
+     * Method to save the ticket data.
+     *
+     * @param array $data The form data
+     *
+     * @return bool
+     *
+     * @since  4.0.0
+     * @throws Exception
+     */
+    public function save($data):bool
+    {
+        $table = $this->getTable();
+
+        if ($table->save($data) === true) {
+            $this->id = $table->id;
+            return true;
+        }
+        return false;
     }
 }

@@ -138,10 +138,18 @@ class ExtensionsModel extends ListModel
                 . ' WHERE ' . $db->quoteName('r.extension_id') . ' = ' . $db->quoteName('a.id') . ') AS '
                 . $db->quoteName('reviewCount')
             )
+            // The revision awaiting a decision, if any - the same definition as
+            // ExtensionModel::getPendingHistoryId(): submitted (active = 1) and not yet decided
+            // (approved_time IS NULL). This used to be "the newest revision differs from the live
+            // one", but blocks, unblocks, deletions and restores also write (inactive) revisions,
+            // so the list showed Pending after those although nothing was waiting.
             ->select(
                 '(SELECT MAX(h2.id) FROM ' . $db->quoteName('#__jed_extensions_history') . ' h2'
-                . ' WHERE ' . $db->quoteName('h2.extension_id') . ' = ' . $db->quoteName('a.id') . ') AS '
-                . $db->quoteName('latest_history_id')
+                . ' WHERE ' . $db->quoteName('h2.extension_id') . ' = ' . $db->quoteName('a.id')
+                . ' AND ' . $db->quoteName('h2.active') . ' = 1'
+                . ' AND ' . $db->quoteName('h2.approved_time') . ' IS NULL'
+                . ' AND COALESCE(' . $db->quoteName('h2.approved') . ', 0) <> 1) AS '
+                . $db->quoteName('pending_history_id')
             );
 
         // Filter by published state
@@ -159,6 +167,14 @@ class ExtensionsModel extends ListModel
         if (!empty($search)) {
             if (stripos((string) $search, 'id:') === 0) {
                 $query->where($db->quoteName('a.id') . ' = ' . (int) substr((string) $search, 3));
+            } elseif (stripos((string) $search, 'org:') === 0) {
+                // The listings of one organisation, by its code (PRD-09) - the Organisations list
+                // links its listing counts here.
+                $uid = \Jed\Component\Jed\Administrator\Organisation\OrganisationUid::normalise(substr((string) $search, 4));
+                $query->where(
+                    $db->quoteName('a.organisation_id') . ' = (SELECT ' . $db->quoteName('o.id') . ' FROM '
+                    . $db->quoteName('#__jed_organisations', 'o') . ' WHERE ' . $db->quoteName('o.uid') . ' = ' . $db->quote($uid) . ')'
+                );
             } else {
                 $search = $db->quote('%' . $db->escape($search, true) . '%');
                 $query->where($db->quoteName('a.name') . ' LIKE ' . $search);

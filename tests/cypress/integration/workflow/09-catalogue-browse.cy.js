@@ -12,7 +12,7 @@ const listUrl = (params = {}) => {
   Object.entries(params).forEach(([key, value]) => query.set(key, value))
 
   // Absolute, because Cypress reads a relative URL with a dot before the first slash as a host
-  return `${Cypress.config('baseUrl')}index.php?${query.toString()}`
+  return `${Cypress.config('baseUrl').replace(/\/?$/, '/')}index.php?${query.toString()}`
 }
 
 const titles = () => cy.get('.card--extension .card__extension-title').then(($links) => (
@@ -46,7 +46,8 @@ describe('Catalogue browsing', { testIsolation: true }, () => {
   })
 
   it('pages forward without repeating a listing', () => {
-    cy.visit(listUrl({ 'list[fullordering]': 'a.name ASC', 'list[limit]': '18' }))
+    // The page links point at the menu item, which keeps its own page size.
+    cy.visit('index.php/browse-extensions/top-rated?list[limit]=18')
 
     titles().then((first) => {
       cy.get('nav.pagination__wrapper .page-item a').contains(/^\s*2\s*$/).click()

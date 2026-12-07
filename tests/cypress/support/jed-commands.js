@@ -64,7 +64,7 @@ Cypress.Commands.add('submitAndPublishExtension', (owner, name) => {
   cy.doFrontendLogin(owner.username, owner.password, false)
 
   cy.visit('index.php?option=com_jed&view=newextension')
-  cy.contains('.newextension-picker a', 'Create Manually').click()
+  cy.contains('.newextension-picker a', 'Fill in the form by hand').click()
   cy.get('#jform_name', { timeout: 10000 }).type(name)
 
   cy.get('#jform_catid').then(($select) => {
@@ -84,6 +84,7 @@ Cypress.Commands.add('submitAndPublishExtension', (owner, name) => {
     }
   })
 
+  cy.fillRequiredListingFields()
   cy.get('#form-newextension button[type=submit]').click()
 
   cy.url({ timeout: 20000 }).should('include', 'extensionform').then((url) => {
@@ -109,4 +110,23 @@ Cypress.Commands.add('submitAndPublishExtension', (owner, name) => {
   cy.doAdministratorLogout()
 
   cy.wrap(result)
+})
+
+/**
+ * Fills the fields of the new-extension form that are required besides name and category. They
+ * sit in two other tabs. `versions` are #__jed_joomla_versions ids.
+ */
+Cypress.Commands.add('fillRequiredListingFields', (versions = ['60']) => {
+  const openTab = (label) => cy.get('#newextensionTab button[role="tab"]')
+    .filter((_, el) => el.textContent.trim() === label).click()
+
+  openTab('Info')
+  cy.get('#jform_license_url').type('https://example.test/licence')
+  cy.get('input[name="jform[extension_types][]"][value="com"]').check({ force: true })
+  versions.forEach((id) => {
+    cy.get(`input[name="jform[joomla_versions][]"][value="${id}"]`).check({ force: true })
+  })
+
+  openTab('Links')
+  cy.get('#jform_download_url').type('https://example.test/download.zip')
 })

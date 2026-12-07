@@ -57,9 +57,6 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
   const editFormUrl = () =>
     siteUrl(`index.php?option=com_jed&task=extensionform.edit&id=${state.extensionId}`)
 
-  const openNewInfoTab = () =>
-    cy.get('#newextensionTab button[role="tab"]').filter((_, el) => el.textContent.trim() === 'Info').click()
-
   const openEditInfoTab = () =>
     cy.get('#extensionformTab button[role="tab"]').filter((_, el) => el.textContent.trim() === 'Info').click()
 
@@ -74,8 +71,7 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
     cy.get('#system-message-container .alert-message').should('be.visible')
   }
 
-  // getTrophyVersionsStringFull() joins entries as "Joomla!&nbsp;<n>" - the regex below
-  // matches that literal U+00A0 non-breaking space so assertions can use an ordinary space.
+  // One badge per version, showing only its number.
   const compatibilityText = () =>
     cy.contains('dt', 'Compatibility').next('dd').invoke('text').then((text) => text.replace(/ /g, ' '))
 
@@ -125,7 +121,7 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
     cy.doFrontendLogin(owner.username, owner.password, false)
 
     cy.visit('index.php?option=com_jed&view=newextension')
-    cy.contains('.newextension-picker a', 'Create Manually').click()
+    cy.contains('.newextension-picker a', 'Fill in the form by hand').click()
 
     cy.get('#jform_name', { timeout: 10000 }).type(state.extensionName)
 
@@ -147,9 +143,7 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
       }
     })
 
-    openNewInfoTab()
-    setJoomlaVersion('40')
-    setJoomlaVersion('50')
+    cy.fillRequiredListingFields(['40', '50'])
 
     cy.get('#form-newextension button[type=submit]').click()
 
@@ -185,9 +179,9 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
 
     cy.visit(detailUrl())
     compatibilityText().then((text) => {
-      expect(text).to.include('Joomla! 4')
-      expect(text).to.include('Joomla! 5')
-      expect(text).to.not.include('Joomla! 6')
+      expect(text).to.match(/\b4\b/)
+      expect(text).to.match(/\b5\b/)
+      expect(text).to.not.match(/\b6\b/)
     })
   })
 
@@ -206,7 +200,7 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
     cy.get('#form-extension button[type=submit]').click()
 
     // This isn't ideal as it relies on SEF URLs being enabled and our sample data structure
-    cy.url().should('include', 'dashboard')
+    cy.url().should('include', 'user-control-panel')
     cy.get('joomla-alert').should('not.contain.text', 'error')
     cy.get('joomla-alert').should('not.contain.text', 'danger')
 
@@ -220,9 +214,9 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
 
     cy.visit(detailUrl())
     compatibilityText().then((text) => {
-      expect(text).to.include('Joomla! 4')
-      expect(text).to.include('Joomla! 5')
-      expect(text).to.include('Joomla! 6')
+      expect(text).to.match(/\b4\b/)
+      expect(text).to.match(/\b5\b/)
+      expect(text).to.match(/\b6\b/)
     })
   })
 })

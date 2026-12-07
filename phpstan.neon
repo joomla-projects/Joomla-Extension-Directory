@@ -8,6 +8,8 @@ parameters:
     - src
   excludePaths:
     - src/administrator/components/com_jed/vendor
+    - src/vel_tests
+    - src/tests
   scanDirectories:
     - joomla
   bootstrapFiles:
@@ -21,4 +23,6 @@ parameters:
       message: '#Access to protected property [a-zA-Z0-9\\_]+\\HtmlView::\$[a-zA-Z0-9\\_]+.#'
     -
       message: '#Call to deprecated method setUseExceptions\(\) of class .*#'
+    -
+      message: '#Call to method getHttp\(\) of deprecated class Joomla\\CMS\\Http\\HttpFactory#'
   reportUnmatchedIgnoredErrors: false

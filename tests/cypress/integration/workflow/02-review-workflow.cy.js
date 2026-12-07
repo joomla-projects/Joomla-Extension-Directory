@@ -82,7 +82,7 @@ describe('Workflow part 2: reviewer writes a review, admin moderates it', { test
     // Home page instead, even though the exact same request through cy.request() correctly
     // returns the real Dashboard page every time - some client-side behavior specific to a
     // full page navigation to this URL, not a routing/auth problem.
-    cy.request('index.php/dashboard').then((resp) => {
+    cy.request('index.php/debug/user-control-panel').then((resp) => {
       const $dashboard = Cypress.$(resp.body)
       const $link = $dashboard.find('a').filter((_, el) => Cypress.$(el).text().trim() === reviewTitle).first()
 

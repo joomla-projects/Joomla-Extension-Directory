@@ -181,6 +181,7 @@ final class ActionLogWordingTest extends TestCase
                 'title', 'reason', 'extension',
                 'from', 'fromlink', 'to', 'tolink',
                 'maintainer', 'maintainerlink',
+                'member', 'memberlink', 'role',
                 'assignee', 'assigneelink', 'status',
                 'period', 'scope', 'changes',
                 'field', 'detail',
