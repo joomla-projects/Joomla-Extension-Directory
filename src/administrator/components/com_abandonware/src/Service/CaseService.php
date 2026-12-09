@@ -479,7 +479,7 @@ class CaseService
     }
 
     /**
-     * Send the owner-contact template to the owner and every accepted maintainer.
+     * Send the owner-contact template to the owner and every active member of the owning organisation.
      *
      * Owner **and** maintainers, because the question a case asks is whether anybody is still
      * reachable, not whether one named account is. Read from `owner` and an accepted maintainer
@@ -505,7 +505,6 @@ class CaseService
 
         $this->loadLanguage();
 
-        $accepted   = 1;
         $recipients = $this->db->setQuery(
             $this->db->getQuery(true)
                 ->select('DISTINCT ' . $this->db->quoteName('u.id'))
@@ -518,15 +517,28 @@ class CaseService
                 ->bind(':eid', $extensionId, ParameterType::INTEGER)
         )->loadColumn();
 
-        $maintainers = $this->db->setQuery(
-            $this->db->getQuery(true)
-                ->select($this->db->quoteName('user_id'))
-                ->from($this->db->quoteName('#__jed_extensions_maintainers'))
-                ->where($this->db->quoteName('extension_id') . ' = :eid')
-                ->where($this->db->quoteName('state') . ' = :accepted')
-                ->bind(':eid', $extensionId, ParameterType::INTEGER)
-                ->bind(':accepted', $accepted, ParameterType::INTEGER)
-        )->loadColumn();
+        // Every active member of the organisation that owns the listing (com_jed PRD-09, which
+        // replaced per-listing maintainers). The question a case asks is whether *anybody* behind
+        // the listing is still reachable.
+        try {
+            $active      = 1;
+            $maintainers = $this->db->setQuery(
+                $this->db->getQuery(true)
+                    ->select($this->db->quoteName('m.user_id'))
+                    ->from($this->db->quoteName('#__jed_organisation_members', 'm'))
+                    ->innerJoin(
+                        $this->db->quoteName('#__jed_extensions', 'x'),
+                        $this->db->quoteName('x.organisation_id') . ' = ' . $this->db->quoteName('m.organisation_id')
+                    )
+                    ->where($this->db->quoteName('x.id') . ' = :eid')
+                    ->where($this->db->quoteName('m.state') . ' = :active')
+                    ->bind(':eid', $extensionId, ParameterType::INTEGER)
+                    ->bind(':active', $active, ParameterType::INTEGER)
+            )->loadColumn();
+        } catch (Throwable $e) {
+            // A com_jed without organisations: the owner alone.
+            $maintainers = [];
+        }
 
         $userIds = array_unique(array_map('intval', array_merge($recipients ?: [], $maintainers ?: [])));
         $userIds = array_filter($userIds, static fn (int $id): bool => $id > 0);
@@ -634,6 +646,26 @@ class CaseService
     }
 
     /**
+     * Whether a case's grace period is over.
+     *
+     * @param object $case The case row (needs `grace_until`).
+     *
+     * @return bool  False while it is running, and when no grace period was ever started.
+     *
+     * @since 4.0.0
+     */
+    public static function graceHasEnded(object $case): bool
+    {
+        $until = trim((string) ($case->grace_until ?? ''));
+
+        if ($until === '' || str_starts_with($until, '0000')) {
+            return false;
+        }
+
+        return Factory::getDate($until)->toUnix() <= Factory::getDate()->toUnix();
+    }
+
+    /**
      * Conclude that an extension is abandoned.
      *
      * The gate is `contact_time`, not the status. A status is a column somebody can edit; the
@@ -672,6 +704,19 @@ class CaseService
                 'COM_ABANDONWARE_ERROR_ILLEGAL_TRANSITION',
                 Text::_($current->label()),
                 Text::_(CaseStatus::ABANDONED->label())
+            ));
+        }
+
+        // The grace period has to have run out. A recorded contact attempt alone is not enough:
+        // OWNER_CONTACTED may move to ABANDONED (so a case does not have to wait for the next
+        // scheduled pass to flip it to GRACE_EXPIRED), but without this check it could do so one
+        // second after the mail went out - and the developer documentation promises "You have a
+        // grace period (30 days by default) to reply ... Only if nobody answers can the extension
+        // be marked as abandoned". A developer who replies gets the case resolved instead.
+        if (!self::graceHasEnded($case)) {
+            throw new RuntimeException(Text::sprintf(
+                'COM_ABANDONWARE_ERROR_GRACE_RUNNING',
+                (string) ($case->grace_until ?? '')
             ));
         }
 

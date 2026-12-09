@@ -29,7 +29,7 @@ describe('Extension edit form: access and validation', { testIsolation: false },
   let extension
 
   // Absolute, because Cypress reads a relative URL with a dot before the first slash as a host
-  const siteUrl = (path) => `${Cypress.config('baseUrl')}${path}`
+  const siteUrl = (path) => `${Cypress.config('baseUrl').replace(/\/?$/, '/')}${path}`
   const editUrl = () => siteUrl(`index.php?option=com_jed&task=extensionform.edit&id=${extension.extensionId}`)
   const editFormShown = () => cy.get('#form-extension', { timeout: 10000 })
 
