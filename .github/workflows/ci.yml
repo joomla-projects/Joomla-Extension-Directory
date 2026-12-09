@@ -43,7 +43,7 @@ jobs:
     needs: npm
     strategy:
       matrix:
-        joomla-version: ['6.1', '6.2']
+        joomla-version: ['6.2']
     container:
       image: joomlaprojects/docker-images:cypress8.5
     steps:
@@ -105,7 +105,7 @@ jobs:
     needs: prepare_tests
     strategy:
       matrix:
-        joomla-version: ['6.1', '6.2']
+        joomla-version: ['6.2']
     container:
       image: joomlaprojects/docker-images:php8.5
     steps:
@@ -125,7 +125,7 @@ jobs:
     needs: prepare_tests
     strategy:
       matrix:
-        joomla-version: ['6.1', '6.2']
+        joomla-version: ['6.2']
     container:
       image: joomlaprojects/docker-images:php8.5
     steps:
@@ -146,7 +146,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        joomla-version: ['6.1', '6.2']
+        joomla-version: ['6.2']
         php-version: ['8.3', '8.4', '8.5']
         db: [mariadb]
         include:
@@ -156,7 +156,7 @@ jobs:
             db-prefix: mariadb_
             image: mariadb:10.4
             alter-user-cmd: "apt-get update && apt-get install -y mariadb-client"
-          - joomla-version: '6.1'
+          - joomla-version: '6.2'
             db: mariadb
             image: mariadb:10.6
 
