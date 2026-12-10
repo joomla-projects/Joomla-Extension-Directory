@@ -30,6 +30,7 @@ $wa->useScript('keepalive')
     ->useScript('webcomponent.field-subform');
 ?>
 <div class="newextension-form front-end-edit">
+    <h1><?php echo Text::_('COM_JED_NEWEXTENSION_PAGE_TITLE'); ?></h1>
 
     <form id="form-newextension" name="adminForm" class="form-validate"
           action="<?php echo Route::_('index.php?option=com_jed&task=newextension.save'); ?>"
