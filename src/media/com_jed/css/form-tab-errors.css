@@ -1,0 +1,16 @@
+/* A tab that holds an invalid field: a mark beside its title (form-tab-errors.js). */
+.jed-tab-invalid {
+    color: #a51f18;
+}
+
+.jed-tab-invalid-mark {
+    display: inline-block;
+    min-width: 1.25em;
+    margin-inline-start: .35em;
+    border-radius: 50%;
+    background: #a51f18;
+    color: #fff;
+    font-weight: 700;
+    line-height: 1.25em;
+    text-align: center;
+}
