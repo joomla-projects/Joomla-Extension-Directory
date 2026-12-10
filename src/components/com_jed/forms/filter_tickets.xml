@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <form>
     <fields name="filter">
-        <!-- The label used to be COM_USERS_FILTER_SEARCH_DESC, a com_users key that is not loaded here. -->
         <field name="search" type="text"
                label="JSEARCH_FILTER"
                hint="JSEARCH_FILTER"

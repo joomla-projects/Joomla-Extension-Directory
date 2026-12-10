@@ -2,7 +2,7 @@
 <form>
     <fields name="filter">
         <field name="search" type="text" hint="JSEARCH_FILTER"
-               label="COM_USERS_FILTER_SEARCH_DESC"
+               label="JSEARCH_FILTER"
                class="js-stools-search-string"/>
 
         <field name="joomla_version"
