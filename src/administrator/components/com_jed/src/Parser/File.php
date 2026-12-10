@@ -96,6 +96,16 @@ class File extends Parser
         return (string) $this->xml->authorEmail;
     }
 
+    public function getLicense(): string
+    {
+        return trim((string) $this->xml->license);
+    }
+
+    public function getDescription(): string
+    {
+        return trim((string) $this->xml->description);
+    }
+
     public function getExtensionTypes(): array
     {
         $types = [];
