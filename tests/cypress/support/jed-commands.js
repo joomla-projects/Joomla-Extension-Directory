@@ -87,10 +87,7 @@ Cypress.Commands.add('submitAndPublishExtension', (owner, name) => {
   cy.fillRequiredListingFields()
   cy.get('#form-newextension button[type=submit]').click()
 
-  cy.url({ timeout: 20000 }).should('include', 'extensionform').then((url) => {
-    result.extensionId = new URL(url).searchParams.get('id')
-    expect(result.extensionId, 'new extension id').to.not.be.null
-  })
+  cy.newListingId(name).then((id) => { result.extensionId = id })
 
   cy.doFrontendLogout()
 
@@ -129,4 +126,27 @@ Cypress.Commands.add('fillRequiredListingFields', (versions = ['60']) => {
 
   openTab('Links')
   cy.get('#jform_download_url').type('https://example.test/download.zip')
+})
+
+/**
+ * The id of the listing just submitted as `name`. A submitter who may edit lands on the edit form,
+ * whose URL carries the id; one who may not lands on the dashboard, which links to the listing.
+ */
+Cypress.Commands.add('newListingId', (name) => {
+  cy.contains('#system-message-container', 'waiting for approval', { timeout: 20000 })
+
+  return cy.url().then((url) => {
+    const fromUrl = url.includes('extensionform') ? new URL(url).searchParams.get('id') : null
+
+    if (fromUrl) {
+      return fromUrl
+    }
+
+    return cy.contains('.com-jed-dashboard tr', name).find('a[href*="extensionform.edit"]').invoke('attr', 'href')
+      .then((href) => new URL(href, url).searchParams.get('id'))
+  }).then((id) => {
+    expect(id, 'new extension id').to.match(/^\d+$/)
+
+    return id
+  })
 })
