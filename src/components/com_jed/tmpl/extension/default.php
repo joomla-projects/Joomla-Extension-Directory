@@ -189,6 +189,8 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
                                class="btn btn-secondary jed-link jed-link--<?php echo $link['key']; ?>"
                                target="_blank" rel="nofollow noopener external">
                                 <?php echo Text::_($link['label']); ?>
+                                <span class="icon-new-tab small" aria-hidden="true"></span>
+                                <span class="visually-hidden"><?php echo Text::_('COM_JED_OPENS_NEW_WINDOW'); ?></span>
                             </a>
                         <?php endforeach; ?>
                     </p><br />
