@@ -147,10 +147,7 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
 
     cy.get('#form-newextension button[type=submit]').click()
 
-    cy.url({ timeout: 20000 }).should('include', 'extensionform').then((url) => {
-      state.extensionId = new URL(url).searchParams.get('id')
-      expect(state.extensionId, 'new extension id').to.not.be.null
-    })
+    cy.newListingId(state.extensionName).then((id) => { state.extensionId = id })
 
     cy.doFrontendLogout()
   })
