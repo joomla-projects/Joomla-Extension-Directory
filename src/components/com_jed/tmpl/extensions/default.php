@@ -63,7 +63,7 @@ $heading = ($catid && !empty($this->items)) ? $this->items[0]->category_title . 
 
 <div class="jed-cards-wrapper mb-4">
     <div class="jed-container">
-        <h2 class="heading heading--m"><?php echo $this->escape($heading); ?></h2>
+        <h1 class="heading heading--m"><?php echo $this->escape($heading); ?></h1>
         <?php if ($catid && !empty($this->items)) : ?>
             <p class="font-size-s"><?php echo $this->items[0]->category_hierarchy; ?></p>
         <?php endif; ?>
