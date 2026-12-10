@@ -19,6 +19,11 @@ p:last-child {
   padding-left: 32px;
 }
 
+/* Dashboard card titles use the theme's card text color in both light and dark modes. */
+.com-jed-dashboard .card-header h3 {
+  color: var(--bs-card-color, var(--bs-body-color));
+}
+
 /* ==========================================================================
    Breadcrumb
    ========================================================================== */
