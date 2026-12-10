@@ -401,12 +401,20 @@ $wa->useScript('com_jed.favorite');
                             </td>
                         </tr>
                     <?php else : ?>
+                        <?php
+                        // The edit form needs core.edit.own (or core.edit); without it the link ends on a 401.
+                        $canEditListings = $user->authorise('core.edit', 'com_jed') || $user->authorise('core.edit.own', 'com_jed');
+                        ?>
                         <?php foreach ($this->extensions as $i => $item) : ?>
                             <tr class="row<?php echo $i % 2; ?>">
                                 <td>
-                                    <a href="<?php echo Route::_('index.php?option=com_jed&task=extensionform.edit&id=' . (int) $item->id); ?>">
+                                    <?php if ($canEditListings) : ?>
+                                        <a href="<?php echo Route::_('index.php?option=com_jed&task=extensionform.edit&id=' . (int) $item->id); ?>">
+                                            <?php echo $this->escape($item->name ?? '—'); ?>
+                                        </a>
+                                    <?php else : ?>
                                         <?php echo $this->escape($item->name ?? '—'); ?>
-                                    </a>
+                                    <?php endif; ?>
                                 </td>
                                 <td><?php echo $this->escape($item->extension_version ?? '—'); ?></td>
                                 <td><?php echo $this->escape($item->category_title ?? '—'); ?></td>
@@ -473,6 +481,9 @@ $wa->useScript('com_jed.favorite');
                     <?php endif; ?>
                 </table>
             </div>
+            <?php if (!empty($this->extensions) && !$canEditListings) : ?>
+                <p class="small text-muted m-3"><?php echo Text::_('COM_JED_DASHBOARD_EDIT_NOT_ALLOWED'); ?></p>
+            <?php endif; ?>
         </div>
     </div>
 
