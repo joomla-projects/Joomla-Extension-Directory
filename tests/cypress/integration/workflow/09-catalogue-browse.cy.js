@@ -135,7 +135,7 @@ describe('Catalogue browsing', { testIsolation: true }, () => {
       const name = $link.text().trim()
 
       cy.wrap($link).click()
-      cy.get('main h2').first().should('contain.text', name)
+      cy.get('main h1').first().should('contain.text', name)
     })
   })
 })

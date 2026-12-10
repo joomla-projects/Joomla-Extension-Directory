@@ -82,9 +82,11 @@ class RatingField extends ListField
             ->useStyle('com_jed.raterJSstyle');
 
         // The live rating label the script writes next to the stars.
-        foreach (['VERY_POOR', 'POOR', 'OK', 'GOOD', 'EXCELLENT'] as $label) {
+        foreach (['VERY_POOR', 'POOR', 'OK', 'GOOD', 'EXCELLENT', 'VALUE_TEXT'] as $label) {
             Text::script('COM_JED_RATING_' . $label);
         }
+
+        Text::script('COM_JED_SCORE_NOT_SCORED');
 
         $value = (float) $this->value;
         $value = $value <= 0 ? 0 : $value;
@@ -102,10 +104,13 @@ class RatingField extends ListField
 			<div class='rating-selector'>
 				<input type='hidden'  id='" . $idname . "' name='" . $this->name . "' value='" . $value . "' />
 				<input class='rating-stars-empty' type='hidden' name='" . $this->name . "___is_empty' value='1' data-role='is-empty'>
-				<a class='clear-rating' title='Clear' href='#' data-role='clear-rating'>
-					<span class='fa fa-minus-circle'></span>
-				</a>
-				<span class='rating-stars'></span><span class='live-rating'></span>
+				<input type='range' class='rating-range' id='" . $idname . "_control' min='0' max='5' step='0.5'
+					value='" . $value . "' aria-labelledby='" . $idname . "-lbl'" . ($this->required ? " aria-required='true'" : '') . " />
+				<button type='button' class='clear-rating btn btn-link p-0' data-role='clear-rating'
+					aria-label='" . htmlspecialchars(Text::_('COM_JED_RATING_CLEAR'), ENT_QUOTES, 'UTF-8') . "'>
+					<span class='fa fa-minus-circle' aria-hidden='true'></span>
+				</button>
+				<span class='rating-stars' aria-hidden='true'></span><span class='live-rating'></span>
 				<div class='no-score muted textInfo'><small>" . Text::_('COM_JED_SCORE_NOT_SCORED') . "</small></div>
 			</div>
 		";

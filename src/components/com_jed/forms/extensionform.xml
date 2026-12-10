@@ -22,7 +22,7 @@
         <field name="description" filter="Joomla\CMS\Component\ComponentHelper::filterText"
                type="textarea" rows="20" label="COM_JED_EXTENSION_DESCRIPTION_LABEL"
                hint="COM_JED_EXTENSION_DESCRIPTION_LABEL"/>
-        <field name="license" type="list" default="" label="COM_JED_EXTENSION_LICENSE_LABEL" readonly="true">
+        <field name="license" type="list" default="GPLv2 or later" label="COM_JED_EXTENSION_LICENSE_LABEL">
             <option value="GPLv2 or later">COM_JED_EXTENSION_GPL_LICENSE_TYPE_OPTION_GPL2</option>
             <option value="AGPL">COM_JED_EXTENSION_GPL_LICENSE_TYPE_OPTION_AGPL</option>
             <option value="LGPL">COM_JED_EXTENSION_GPL_LICENSE_TYPE_OPTION_LGPL</option>
