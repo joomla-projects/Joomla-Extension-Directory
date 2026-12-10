@@ -92,7 +92,7 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
         <?php endif; ?>
         <header class="row gap-2">
             <div class="col d-flex flex-column gap-2 mb-3">
-                <h2 class="fs-1 m-0 d-flex flex-row gap-2 align-items-center">
+                <h1 class="fs-1 m-0 d-flex flex-row gap-2 align-items-center">
                     <?php echo $this->escape($item->name); ?>
                     <?php if (JedHelper::isLoggedIn()) : ?>
                         <?php echo LayoutHelper::render('elements.favoritebutton', [
@@ -100,7 +100,7 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
                     'isFavorited' => (bool) $item->is_favorited,
                 ]); ?>
                     <?php endif; ?>
-                </h2>
+                </h1>
                 <div class="d-flex flex-row gap-3">
                     <div class="jed-extension-header__developer">
                         <?php echo Text::sprintf(
@@ -270,60 +270,72 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
             <?php if (empty($item->reviews)) : ?>
                 <p><?php echo Text::_('COM_JED_EXTENSION_NO_REVIEWS'); ?></p>
             <?php else :
+                echo '<div class="accordion" id="review_extension_group">';
                 $slideid = 0;
-                echo HTMLHelper::_('bootstrap.startAccordion', 'review_extension_group', ['active' => 'review_extension_group_slide0']);
                 foreach ($item->reviews as $rev) :
-                    echo HTMLHelper::_(
-                        'bootstrap.addSlide',
-                        'review_extension_group',
-                        htmlspecialchars((string) $rev->version, ENT_QUOTES, 'UTF-8') . ' - ' .
-                        htmlspecialchars((string) $rev->title, ENT_QUOTES, 'UTF-8') . ' - ' . JedscoreHelper::getStars($rev->overall_score) . ' ' . JedHelper::prettyShortDate($rev->created_on),
-                        'review_extension_group_slide' . ($slideid++)
-                    );
+                    $slideId = 'review_extension_group_slide' . $slideid++;
+                    $expanded = $slideid === 1;
                     ?>
-                    <p><?php echo htmlspecialchars($rev->body ?? '', ENT_QUOTES, 'UTF-8'); ?></p>
-                    <p>
-                        <?php echo Text::_('COM_JED_REVIEWS_FUNCTIONALITY_LABEL'); ?>
-                        <?php echo $rev->functionality === null
-                            ? Text::_('COM_JED_REVIEWS_NOT_RATED')
-                            : '(' . number_format((float) $rev->functionality, 1) . '/5)'; ?> -
-                        <?php echo htmlspecialchars($rev->functionality_comment ?? '', ENT_QUOTES, 'UTF-8'); ?>
-                    </p>
-                    <p>
-                        <?php echo Text::_('COM_JED_REVIEWS_EASE_OF_USE_LABEL'); ?>
-                        <?php echo $rev->ease_of_use === null
-                            ? Text::_('COM_JED_REVIEWS_NOT_RATED')
-                            : '(' . number_format((float) $rev->ease_of_use, 1) . '/5)'; ?> -
-                        <?php echo htmlspecialchars($rev->ease_of_use_comment ?? '', ENT_QUOTES, 'UTF-8'); ?>
-                    </p>
-                    <p>
-                        <?php echo Text::_('COM_JED_EXTENSION_DOCUMENTATION_LABEL'); ?>
-                        <?php echo $rev->documentation === null
-                            ? Text::_('COM_JED_REVIEWS_NOT_RATED')
-                            : '(' . number_format((float) $rev->documentation, 1) . '/5)'; ?> -
-                        <?php echo htmlspecialchars($rev->documentation_comment ?? '', ENT_QUOTES, 'UTF-8'); ?>
-                    </p>
-                    <p>
-                        <?php echo Text::_('COM_JED_REVIEWS_VALUE_FOR_MONEY_LABEL'); ?>
-                        <?php echo $rev->value_for_money === null
-                            ? Text::_('COM_JED_REVIEWS_NOT_RATED')
-                            : '(' . number_format((float) $rev->value_for_money, 1) . '/5)'; ?> -
-                        <?php echo htmlspecialchars($rev->value_for_money_comment ?? '', ENT_QUOTES, 'UTF-8'); ?>
-                    </p>
-                    <p>
-                        <?php echo Text::_('COM_JED_REVIEWS_USED_FOR_LABEL'); ?> -
-                        <?php echo htmlspecialchars($rev->used_for ?? '', ENT_QUOTES, 'UTF-8'); ?>
-                    </p>
-                    <?php if ((int) ($rev->developer_response_published ?? 0) === 1 && !empty($rev->developer_response)) : ?>
-                        <div class="ms-4 border-start ps-3">
-                            <h4><?php echo Text::sprintf('COM_JED_EXTENSION_DEVELOPER_RESPONSE_HEADING', JedHelper::prettyShortDate($rev->developer_responded_on)); ?></h4>
-                            <p><?php echo nl2br(htmlspecialchars($rev->developer_response, ENT_QUOTES, 'UTF-8')); ?></p>
+                    <div class="accordion-item">
+                        <h3 class="accordion-header" id="<?php echo $slideId; ?>_heading">
+                            <button class="accordion-button<?php echo $expanded ? '' : ' collapsed'; ?>" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#<?php echo $slideId; ?>"
+                                    aria-expanded="<?php echo $expanded ? 'true' : 'false'; ?>"
+                                    aria-controls="<?php echo $slideId; ?>">
+                                <?php echo htmlspecialchars((string) $rev->version, ENT_QUOTES, 'UTF-8'); ?> -
+                                <?php echo htmlspecialchars((string) $rev->title, ENT_QUOTES, 'UTF-8'); ?> -
+                                <?php echo JedscoreHelper::getStars($rev->overall_score); ?>
+                                <?php echo JedHelper::prettyShortDate($rev->created_on); ?>
+                            </button>
+                        </h3>
+                        <div id="<?php echo $slideId; ?>" class="accordion-collapse collapse<?php echo $expanded ? ' show' : ''; ?>"
+                             aria-labelledby="<?php echo $slideId; ?>_heading" data-bs-parent="#review_extension_group">
+                            <div class="accordion-body">
+                                <p><?php echo htmlspecialchars($rev->body ?? '', ENT_QUOTES, 'UTF-8'); ?></p>
+                                <p>
+                                    <?php echo Text::_('COM_JED_REVIEWS_FUNCTIONALITY_LABEL'); ?>
+                                    <?php echo $rev->functionality === null
+                                        ? Text::_('COM_JED_REVIEWS_NOT_RATED')
+                                        : '(' . number_format((float) $rev->functionality, 1) . '/5)'; ?> -
+                                    <?php echo htmlspecialchars($rev->functionality_comment ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                                </p>
+                                <p>
+                                    <?php echo Text::_('COM_JED_REVIEWS_EASE_OF_USE_LABEL'); ?>
+                                    <?php echo $rev->ease_of_use === null
+                                        ? Text::_('COM_JED_REVIEWS_NOT_RATED')
+                                        : '(' . number_format((float) $rev->ease_of_use, 1) . '/5)'; ?> -
+                                    <?php echo htmlspecialchars($rev->ease_of_use_comment ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                                </p>
+                                <p>
+                                    <?php echo Text::_('COM_JED_EXTENSION_DOCUMENTATION_LABEL'); ?>
+                                    <?php echo $rev->documentation === null
+                                        ? Text::_('COM_JED_REVIEWS_NOT_RATED')
+                                        : '(' . number_format((float) $rev->documentation, 1) . '/5)'; ?> -
+                                    <?php echo htmlspecialchars($rev->documentation_comment ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                                </p>
+                                <p>
+                                    <?php echo Text::_('COM_JED_REVIEWS_VALUE_FOR_MONEY_LABEL'); ?>
+                                    <?php echo $rev->value_for_money === null
+                                        ? Text::_('COM_JED_REVIEWS_NOT_RATED')
+                                        : '(' . number_format((float) $rev->value_for_money, 1) . '/5)'; ?> -
+                                    <?php echo htmlspecialchars($rev->value_for_money_comment ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                                </p>
+                                <p>
+                                    <?php echo Text::_('COM_JED_REVIEWS_USED_FOR_LABEL'); ?> -
+                                    <?php echo htmlspecialchars($rev->used_for ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                                </p>
+                                <?php if ((int) ($rev->developer_response_published ?? 0) === 1 && !empty($rev->developer_response)) : ?>
+                                    <div class="ms-4 border-start ps-3">
+                                        <h4><?php echo Text::sprintf('COM_JED_EXTENSION_DEVELOPER_RESPONSE_HEADING', JedHelper::prettyShortDate($rev->developer_responded_on)); ?></h4>
+                                        <p><?php echo nl2br(htmlspecialchars($rev->developer_response, ENT_QUOTES, 'UTF-8')); ?></p>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
                         </div>
-                    <?php endif; ?>
+                    </div>
                     <?php
-                    echo HTMLHelper::_('bootstrap.endSlide');
                 endforeach;
-echo HTMLHelper::_('bootstrap.endAccordion');
+                echo '</div>';
 endif; ?>
         </section>
 
