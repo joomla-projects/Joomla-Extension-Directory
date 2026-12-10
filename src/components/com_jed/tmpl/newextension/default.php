@@ -43,6 +43,9 @@ $manualUrl = Route::_('index.php?option=com_jed&task=newextension.manual&' . Ses
                     <h2 class="card-title"><?php echo Text::_('COM_JED_NEWEXTENSION_UPLOAD_TITLE'); ?></h2>
                     <p><?php echo Text::_('COM_JED_NEWEXTENSION_UPLOAD_EXPLANATION'); ?></p>
 
+                    <label class="form-label" for="newextension-file-input">
+                        <?php echo Text::_('COM_JED_NEWEXTENSION_UPLOAD_FILE_LABEL'); ?>
+                    </label>
                     <div class="newextension-dropzone jed-upload-dropzone" id="newextension-dropzone" tabindex="0"
                          role="button"
                          aria-label="<?php echo $this->escape(Text::_('COM_JED_NEWEXTENSION_UPLOAD_DROPZONE_LABEL')); ?>">
@@ -74,6 +77,9 @@ $manualUrl = Route::_('index.php?option=com_jed&task=newextension.manual&' . Ses
                     <h2 class="card-title"><?php echo Text::_('COM_JED_NEWEXTENSION_GIT_TITLE'); ?></h2>
                     <p><?php echo Text::_('COM_JED_NEWEXTENSION_GIT_EXPLANATION'); ?></p>
 
+                    <label class="form-label" for="newextension-git-url">
+                        <?php echo Text::_('COM_JED_NEWEXTENSION_GIT_URL_LABEL'); ?>
+                    </label>
                     <div class="input-group">
                         <input type="url" class="form-control" id="newextension-git-url"
                                placeholder="https://github.com/owner/repository"/>
