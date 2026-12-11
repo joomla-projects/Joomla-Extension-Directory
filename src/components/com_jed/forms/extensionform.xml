@@ -111,7 +111,7 @@
                buttons="add,remove"
         >
             <form>
-                <field name="id" type="text" readonly="true" class="readonly" default="0" description="JGLOBAL_FIELD_ID_DESC"/>
+                <field name="id" type="hidden" default="0"/>
                 <field name="filename" type="file" accept="image/*" class="jed-upload-input"
                        label="COM_JED_EXTENSIONIMAGE_FILENAME_LABEL"/>
                 <field name="state" default="1" type="list" label="JSTATUS" description="JFIELD_PUBLISHED_DESC"
@@ -121,7 +121,6 @@
                     <option value="2">JARCHIVED</option>
                     <option value="-2">JTRASHED</option>
                 </field>
-                <field name="ordering"/>
                 <field name="checked_out" type="hidden" filter="unset"/>
                 <field name="checked_out_time" type="hidden" filter="unset"/>
                 <field name="created_by" type="createdby" default="0" label="JGLOBAL_FIELD_CREATED_BY_LABEL"
@@ -176,7 +175,7 @@
                buttons="add,remove"
         >
             <form>
-                <field name="id" type="text" readonly="true" class="readonly" default="0" description="JGLOBAL_FIELD_ID_DESC"/>
+                <field name="id" type="hidden" default="0"/>
                 <field name="file" type="file" class="jed-upload-input" label="COM_JED_EXTENSIONFILE_FILE_LABEL"/>
                 <field name="originalFile" type="text" readonly="true" label="COM_JED_EXTENSIONFILE_ORIGINALFILE_LABEL"/>
                 <field name="meta" type="hidden" filter="raw"/>
