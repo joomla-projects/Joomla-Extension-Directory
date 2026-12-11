@@ -69,7 +69,7 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
 <div class="jed-cards-wrapper mb-4">
     <article class="container mb-5">
         <?php
-        // The VEL's warning while a published advisory names this listing (VEL2-PRD §6.9.1).
+        // The VEL's warning while a published advisory names this listing (VEL2-PRD ï¿½6.9.1).
         // Guarded on the class so a JED without com_vel renders nothing here.
         if (class_exists('\\Jed\\Component\\Vel\\Site\\Helper\\VelBadge')) {
             echo \Jed\Component\Vel\Site\Helper\VelBadge::render((int) $item->id);
@@ -119,13 +119,52 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
                 </div>
                 <?php echo $item->category_hierarchy; ?>
             </div>
-            <div class="col text-end">
-                <?php if ($canEdit) : ?>
-                    <a class="btn btn-sm btn-outline-primary" role="button"
-                       href="<?php echo Route::_('index.php?option=com_jed&task=extensionform.edit&id=' . (int) $item->id); ?>">
-                        <span class="icon-pencil" aria-hidden="true"></span>
-                        <?php echo Text::_('JACTION_EDIT'); ?>
+            <div class="col-12 col-lg-5 text-lg-end">
+                <div class="d-flex flex-wrap justify-content-lg-end gap-2" role="group">
+                    <?php if (!empty($item->download_url)) : ?>
+                        <a class="btn btn-primary jed-download__button"
+                           href="<?php echo Route::_('index.php?option=com_jed&task=download.go&id=' . (int) $item->id); ?>"
+                           rel="nofollow noopener">
+                            <span class="fa fa-download" aria-hidden="true"></span>
+                            <?php echo Text::_('COM_JED_EXTENSION_DOWNLOAD'); ?>
+                        </a>
+                    <?php endif; ?>
+
+                    <?php if (!empty($item->links)) : ?>
+                        <?php foreach ($item->links as $link) : ?>
+                            <a href="<?php echo htmlspecialchars($link['url'], ENT_QUOTES, 'UTF-8'); ?>"
+                               class="btn btn-outline-primary jed-link jed-link--<?php echo $link['key']; ?>"
+                               target="_blank" rel="nofollow noopener external">
+                                <?php echo Text::_($link['label']); ?>
+                                <span class="icon-new-tab small" aria-hidden="true"></span>
+                                <span class="visually-hidden"><?php echo Text::_('COM_JED_OPENS_NEW_WINDOW'); ?></span>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+
+                    <a href="<?php echo Route::_(
+                        'index.php?option=com_jed&view=ticketform&litem=' . TicketType::Extension->value
+                        . '&lid=' . (int) $item->id . '&vr=' . (int) $item->id
+                    ); ?>" class="btn btn-outline-secondary">
+                        <?php echo Text::_('COM_JED_EXTENSION_REPORT'); ?>
                     </a>
+
+                    <?php if ($canEdit) : ?>
+                        <a class="btn btn-sm btn-outline-primary" role="button"
+                           href="<?php echo Route::_('index.php?option=com_jed&task=extensionform.edit&id=' . (int) $item->id); ?>">
+                            <span class="icon-pencil" aria-hidden="true"></span>
+                            <?php echo Text::_('JACTION_EDIT'); ?>
+                        </a>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (!empty($item->download_url)) : ?>
+                    <small class="jed-download__note d-block text-muted mt-2">
+                        <?php echo Text::_('COM_JED_EXTENSION_DOWNLOAD_NOTE'); ?>
+                        <?php if (!empty($item->requires_registration)) : ?>
+                            <?php echo Text::_('COM_JED_EXTENSION_DOWNLOAD_NOTE_REGISTRATION'); ?>
+                        <?php endif; ?>
+                    </small>
                 <?php endif; ?>
             </div>
         </header>
@@ -159,52 +198,6 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
                     'name'        => $item->name,
                 ]); ?>
 
-                <?php if (!empty($item->download_url)) : ?>
-                    <p class="jed-download">
-                        <a class="btn btn-primary btn-lg jed-download__button"
-                           href="<?php echo Route::_('index.php?option=com_jed&task=download.go&id=' . (int) $item->id); ?>"
-                           rel="nofollow noopener">
-                            <span class="fa fa-download" aria-hidden="true"></span>
-                            <?php echo Text::_('COM_JED_EXTENSION_DOWNLOAD'); ?>
-                        </a>
-                        <?php
-                        /*
-                         * The note JED3 gave a whole interstitial page to. It says the same thing
-                         * where the visitor already is, instead of costing them a click and losing
-                         * a share of them on the way (P1-12).
-                         */
-                    ?>
-                        <small class="jed-download__note d-block text-muted mt-1">
-                            <?php echo Text::_('COM_JED_EXTENSION_DOWNLOAD_NOTE'); ?>
-                            <?php if (!empty($item->requires_registration)) : ?>
-                                <?php echo Text::_('COM_JED_EXTENSION_DOWNLOAD_NOTE_REGISTRATION'); ?>
-                            <?php endif; ?>
-                        </small>
-                    </p>
-                <?php endif; ?>
-
-                <?php if (!empty($item->links)) : ?>
-                    <p class="btn-group">
-                        <?php foreach ($item->links as $link) : ?>
-                            <a href="<?php echo htmlspecialchars($link['url'], ENT_QUOTES, 'UTF-8'); ?>"
-                               class="btn btn-secondary jed-link jed-link--<?php echo $link['key']; ?>"
-                               target="_blank" rel="nofollow noopener external">
-                                <?php echo Text::_($link['label']); ?>
-                                <span class="icon-new-tab small" aria-hidden="true"></span>
-                                <span class="visually-hidden"><?php echo Text::_('COM_JED_OPENS_NEW_WINDOW'); ?></span>
-                            </a>
-                        <?php endforeach; ?>
-                    </p><br />
-                <?php endif; ?>
-
-                <p class="btn-group">
-                    <a href="<?php echo Route::_(
-                        'index.php?option=com_jed&view=ticketform&litem=' . TicketType::Extension->value
-                        . '&lid=' . (int) $item->id . '&vr=' . (int) $item->id
-                    ); ?>" class="btn btn-secondary">
-                        <?php echo Text::_('COM_JED_EXTENSION_REPORT'); ?>
-                    </a>
-                </p>
             </div>
 
             <div class="col">
