@@ -102,3 +102,22 @@
     cursor: pointer;
 }
 
+/* The range input is the keyboard and screen reader control: hidden from sight, never from focus. */
+.rating-selector .rating-range {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Its keyboard focus shows on the stars. */
+.rating-selector:has(.rating-range:focus-visible) .rating-stars {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+    border-radius: 3px;
+}

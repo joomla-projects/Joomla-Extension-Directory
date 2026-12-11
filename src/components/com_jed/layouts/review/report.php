@@ -23,8 +23,14 @@ use Joomla\CMS\Language\Text;
 
 <h2><?php echo Text::_('COM_JED_REVIEW_REPORT_HEADING'); ?></h2>
 <p><?php echo Text::_('COM_JED_REVIEW_REPORT_USE_LISTING_BUTTON'); ?></p>
+<?php
+// The support page, else the website. The e-mail address is not public anywhere else, so not here either.
+$contactUrl = trim((string) ($displayData->support_url ?? '')) ?: trim((string) ($displayData->developer_url ?? ''));
+?>
+<?php if (preg_match('#^https?://#i', $contactUrl)) : ?>
 <h2><?php echo Text::_('COM_JED_REVIEW_REPORT_PROBLEMS_HEADING'); ?></h2>
-<p><?php echo Text::sprintf('COM_JED_REVIEW_REPORT_CONTACT_DEVELOPER', htmlspecialchars((string) $displayData->developer_email, ENT_QUOTES, 'UTF-8'), htmlspecialchars((string) $displayData->developer_company, ENT_QUOTES, 'UTF-8'), htmlspecialchars((string) $displayData->support_link, ENT_QUOTES, 'UTF-8')); ?></p>
+<p><?php echo Text::sprintf('COM_JED_REVIEW_REPORT_CONTACT_DEVELOPER', htmlspecialchars($contactUrl, ENT_QUOTES, 'UTF-8')); ?></p>
+<?php endif; ?>
 <p><br></p>
 <div class="alert alert-info">
     <?php echo Text::_('COM_JED_REVIEW_REPORT_DISCLAIMER'); ?></div>

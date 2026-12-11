@@ -53,8 +53,8 @@ $manualUrl = Route::_('index.php?option=com_jed&task=newextension.manual&' . Ses
                         <p class="newextension-dropzone-text">
                             <?php echo Text::_('COM_JED_NEWEXTENSION_UPLOAD_DROPZONE_LABEL'); ?>
                         </p>
-                        <input type="file" id="newextension-file-input" class="visually-hidden" accept=".zip"/>
                     </div>
+                    <input type="file" id="newextension-file-input" class="visually-hidden" accept=".zip" tabindex="-1"/>
 
                     <p class="newextension-selected-filename d-none" id="newextension-selected-filename"></p>
 
@@ -119,4 +119,8 @@ $manualUrl = Route::_('index.php?option=com_jed&task=newextension.manual&' . Ses
      data-label-update-url="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_UPDATE_URL_LABEL')); ?>"
      data-label-changelog-url="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_CHANGELOG_URL_LABEL')); ?>"
      data-label-extension-types="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_EXTENSION_TYPE_LABEL')); ?>"
+     data-type-com="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_COMPONENT_LABEL')); ?>"
+     data-type-mod="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_MODULE_LABEL')); ?>"
+     data-type-plugin="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_PLUGIN_LABEL')); ?>"
+     data-type-specific="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_SPECIFIC_LABEL')); ?>"
 ></div>

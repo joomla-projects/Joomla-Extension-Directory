@@ -791,9 +791,23 @@ p:last-child {
 
 /* Placeholders */
 .image-placeholder.image-placeholder {
+    position: relative;
     width: 100%;
     padding-top: 43.75%;
-    background: #e0e0e0;
+    background: #f4f5f7;
+}
+
+.card__image-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #6c757d;
+}
+
+.card__image-fallback .fab {
+    font-size: 2.5rem;
 }
 
 
