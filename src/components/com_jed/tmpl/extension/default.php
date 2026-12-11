@@ -92,15 +92,16 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
         <?php endif; ?>
         <header class="row gap-2">
             <div class="col d-flex flex-column gap-2 mb-3">
-                <h1 class="fs-1 m-0 d-flex flex-row gap-2 align-items-center">
-                    <?php echo $this->escape($item->name); ?>
+                <div class="d-flex flex-row gap-2 align-items-center">
+                    <h1 class="fs-1 m-0"><?php echo $this->escape($item->name); ?></h1>
                     <?php if (JedHelper::isLoggedIn()) : ?>
                         <?php echo LayoutHelper::render('elements.favoritebutton', [
-                    'extensionId' => (int) $item->id,
-                    'isFavorited' => (bool) $item->is_favorited,
-                ]); ?>
+                            'extensionId' => (int) $item->id,
+                            'isFavorited' => (bool) $item->is_favorited,
+                            'title'       => (string) $item->name,
+                        ]); ?>
                     <?php endif; ?>
-                </h1>
+                </div>
                 <div class="d-flex flex-row gap-3">
                     <div class="jed-extension-header__developer">
                         <?php echo Text::sprintf(
