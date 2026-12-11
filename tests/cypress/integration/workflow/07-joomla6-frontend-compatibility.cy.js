@@ -124,6 +124,7 @@ describe('Workflow part 7: extension owner adds Joomla 6 compatibility from the 
     cy.contains('.newextension-picker a', 'Fill in the form by hand').click()
 
     cy.get('#jform_name', { timeout: 10000 }).type(state.extensionName)
+    cy.get('#jform_extension_version').type('1.0.0')
 
     cy.get('#jform_catid').then(($select) => {
       const fancyWrapper = $select.closest('joomla-field-fancy-select')
