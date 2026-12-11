@@ -66,10 +66,15 @@ $count    = (int) ($reviewCount ?? 0);
     <div class="card card--extension">
         <div class="card__image">
             <div class="image-placeholder">
+                <span class="card__image-fallback" aria-hidden="true">
+                    <span class="fab fa-joomla"></span>
+                    <span class="visually-hidden"><?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?></span>
+                </span>
                 <?php if (!empty($image)) : ?>
                     <a href="<?php echo $link; ?>" tabindex="-1" aria-hidden="true">
                         <img src="<?php echo htmlspecialchars($image, ENT_QUOTES, 'UTF-8'); ?>"
-                             alt="" loading="lazy" decoding="async">
+                             alt="" loading="lazy" decoding="async"
+                             onerror="this.hidden=true">
                     </a>
                 <?php endif; ?>
             </div>
