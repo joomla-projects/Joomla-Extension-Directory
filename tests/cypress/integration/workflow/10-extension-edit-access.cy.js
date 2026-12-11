@@ -4,8 +4,8 @@
  * Who may open and save the front end edit form of a listing, and what the form refuses.
  *
  * Self-contained: it registers its own owner and listing (earlier specs block or delete theirs),
- * grants the Registered group Edit Own for the duration, and registers a second, unrelated user
- * to be the person who must be turned away.
+ * and a second, unrelated user to be the person who must be turned away. The owner relies on
+ * the Edit Own the install grants to Registered.
  */
 
 describe('Extension edit form: access and validation', { testIsolation: false }, () => {
@@ -32,15 +32,6 @@ describe('Extension edit form: access and validation', { testIsolation: false },
   const siteUrl = (path) => `${Cypress.config('baseUrl').replace(/\/?$/, '/')}${path}`
   const editUrl = () => siteUrl(`index.php?option=com_jed&task=extensionform.edit&id=${extension.extensionId}`)
   const editFormShown = () => cy.get('#form-extension', { timeout: 10000 })
-
-  // Undone in after(), so the install other specs run against is left as it was found
-  before(() => {
-    cy.setRegisteredEditOwn('1')
-  })
-
-  after(() => {
-    cy.setRegisteredEditOwn('')
-  })
 
   it('registers an owner who has a published listing', () => {
     cy.submitAndPublishExtension(owner, `JED Edit Access Extension ${timestamp}`).then((created) => {
