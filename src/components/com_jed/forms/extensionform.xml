@@ -7,7 +7,9 @@
         <field name="alias" type="text" class="inputbox" readonly="" generator="title" label="JFIELD_ALIAS_LABEL" hint="JALIAS"/>
         <field name="catid" extension="com_jed" type="category" published="1" multiple="false" required="true"
                label="COM_JED_GENERAL_CATEGORY_PRIMARY_LABEL"
-               hint="COM_JED_GENERAL_CATEGORY_PRIMARY_LABEL"/>
+               hint="COM_JED_GENERAL_CATEGORY_PRIMARY_LABEL">
+            <option value="">JOPTION_SELECT_CATEGORY</option>
+        </field>
         <field name="categories" extension="com_jed" type="category" published="1" multiple="true"
                label="COM_JED_EXTENSION_CATEGORIES_LABEL"
                hint="COM_JED_EXTENSION_CATEGORIES_LABEL"/>
