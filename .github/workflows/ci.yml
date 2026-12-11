@@ -54,8 +54,11 @@ jobs:
 
       - name: Determine Nightly URL for Joomla ${{ matrix.joomla-version }}
         id: joomla-info
+        env:
+          # Anonymous API calls share the runner's rate limit and then return no releases
+          GH_TOKEN: ${{ github.token }}
         run: |
-          URL=$(curl -s "https://api.github.com/repos/joomla/joomla-cms/releases" | \
+          URL=$(curl -sS --retry 3 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/joomla/joomla-cms/releases?per_page=100" | \
                 grep -oP '"browser_download_url":\s*"[^"]*'"${{ matrix.joomla-version }}"'[^"]*Full_Package\.zip"' | \
                 sed 's/"browser_download_url":\s*"//;s/"$//' | \
                 head -1)
