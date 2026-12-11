@@ -28,6 +28,10 @@ use SimpleXMLElement;
  */
 class Github extends Parser
 {
+    private string $repositoryUrl = '';
+
+    private string $downloadUrl = '';
+
     private SimpleXMLElement $xml;
 
     private string $tempDir;
@@ -49,6 +53,9 @@ class Github extends Parser
         if (empty($release->zipball_url)) {
             throw new RuntimeException(Text::sprintf('COM_JED_PARSER_GITHUB_NO_RELEASE', $owner, $repo));
         }
+
+        $this->repositoryUrl = 'https://github.com/' . $owner . '/' . $repo;
+        $this->downloadUrl   = $this->releaseDownloadUrl($release);
 
         $zipFile = $this->download($release->zipball_url);
 
@@ -110,6 +117,36 @@ class Github extends Parser
         return (string) $this->xml->authorEmail;
     }
 
+    /**
+     * The repository the data was read from.
+     *
+     * @since 4.0.0
+     */
+    public function getRepositoryUrl(): string
+    {
+        return $this->repositoryUrl;
+    }
+
+    /**
+     * The latest release's own .zip asset, else its release page (the source zipball is not a package).
+     *
+     * @since 4.0.0
+     */
+    public function getDownloadUrl(): string
+    {
+        return $this->downloadUrl;
+    }
+
+    public function getLicense(): string
+    {
+        return trim((string) $this->xml->license);
+    }
+
+    public function getDescription(): string
+    {
+        return trim((string) $this->xml->description);
+    }
+
     public function getExtensionTypes(): array
     {
         $types = [];
@@ -139,6 +176,17 @@ class Github extends Parser
      * @return array{owner: string, repo: string}
      * @throws RuntimeException
      */
+    private function releaseDownloadUrl(object $release): string
+    {
+        foreach ((array) ($release->assets ?? []) as $asset) {
+            if (str_ends_with(strtolower((string) ($asset->name ?? '')), '.zip') && !empty($asset->browser_download_url)) {
+                return (string) $asset->browser_download_url;
+            }
+        }
+
+        return (string) ($release->html_url ?? '');
+    }
+
     private function parseGithubUrl(string $url): array
     {
         $path  = parse_url($url, PHP_URL_PATH) ?? '';

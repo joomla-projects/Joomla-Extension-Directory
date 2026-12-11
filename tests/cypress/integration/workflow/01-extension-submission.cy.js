@@ -50,6 +50,7 @@ describe('Workflow part 1: extension owner registers and submits a new extension
     cy.contains('.newextension-picker a', 'Fill in the form by hand').click()
 
     cy.get('#jform_name', { timeout: 10000 }).type(state.extensionName)
+    cy.get('#jform_extension_version').type('1.0.0')
 
     // No category is chosen for the developer (#173)
     cy.get('#jform_catid').should('have.value', '')

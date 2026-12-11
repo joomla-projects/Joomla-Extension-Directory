@@ -330,18 +330,61 @@ class NewextensionModel extends FormModel
      */
     private function detected(FileParser|GithubParser $parser): array
     {
+        $updateUrl   = $parser->getUpdateServerUrl();
+        $description = $parser->getDescription();
+
         $data = [
-            'name'            => $parser->getName(),
-            'developer_url'   => $parser->getAuthorUrl(),
-            'developer_email' => $parser->getAuthorEmail(),
-            'update_url'      => $parser->getUpdateServerUrl(),
-            'changelog_url'   => $parser->getChangelogUrl(),
-            'extension_types' => $this->mapExtensionTypes($parser->getExtensionTypes()),
+            'name'              => $parser->getName(),
+            'extension_version' => $parser->getVersion(),
+            'developer_url'     => $parser->getAuthorUrl(),
+            'developer_email'   => $parser->getAuthorEmail(),
+            'update_url'        => $updateUrl,
+            'uses_updater'      => $updateUrl !== '' ? 1 : 0,
+            'changelog_url'     => $parser->getChangelogUrl(),
+            'extension_types'   => $this->mapExtensionTypes($parser->getExtensionTypes()),
+            'license'           => self::mapLicense($parser->getLicense()),
+            // A bare language key (COM_FOO_XML_DESCRIPTION) means nothing outside the package.
+            'description' => preg_match('/^[A-Z][A-Z0-9_]+$/', $description) ? '' : $description,
         ];
+
+        if ($parser instanceof GithubParser) {
+            $data['git_url']      = $parser->getRepositoryUrl();
+            $data['download_url'] = $parser->getDownloadUrl();
+        }
+
+        $data = array_filter($data, static fn ($value) => $value !== '' && $value !== []);
 
         Factory::getApplication()->setUserState(self::SESSION_KEY, ['data' => $data]);
 
         return ['success' => true, 'data' => $data];
+    }
+
+    /**
+     * Maps a manifest's free-text <license> onto one of the form's licence options, or ''.
+     *
+     * @param string $license The manifest's licence text.
+     *
+     * @return string
+     *
+     * @since 4.0.0
+     */
+    public static function mapLicense(string $license): string
+    {
+        $text = strtolower($license);
+
+        if (str_contains($text, 'affero') || str_contains($text, 'agpl')) {
+            return 'AGPL';
+        }
+
+        if (str_contains($text, 'lesser') || str_contains($text, 'lgpl')) {
+            return 'LGPL';
+        }
+
+        $isGpl = str_contains($text, 'gpl') || str_contains($text, 'general public license');
+
+        return $isGpl && preg_match('/(v|version\s*)?2\b|2\.0/', $text) && preg_match('/later|\+/', $text)
+            ? 'GPLv2 or later'
+            : '';
     }
 
     /**
