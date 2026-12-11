@@ -86,6 +86,8 @@ HTMLHelper::_('script', 'com_jed/jed.js', ['version' => 'auto', 'relative' => tr
 try {
     Factory::getApplication()->getDocument()->getWebAssetManager()
         ->useScript('form.validate')
+        ->useScript('com_jed.form-tab-errors')
+        ->useStyle('com_jed.form-tab-errors')
         ->useScript('keepalive')
         ->usePreset('choicesjs')
         ->useScript('webcomponent.field-fancy-select')
@@ -96,6 +98,7 @@ try {
 } catch (Exception) {
 }
 
+Text::script('COM_JED_TAB_HAS_ERRORS');
 Text::script('COM_JED_EXTENSION_ERROR_DURING_SEND_EMAIL_LABEL', true);
 Text::script('COM_JED_EXTENSION_MISSING_MESSAGE_ID_LABEL', true);
 Text::script('COM_JED_EXTENSION_MISSING_DEVELOPER_ID', true);

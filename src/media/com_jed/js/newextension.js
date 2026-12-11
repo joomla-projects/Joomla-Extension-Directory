@@ -74,6 +74,28 @@
         container.appendChild(status);
     }
 
+    /**
+     * Marks a read button busy without disabling it: a disabled button loses the keyboard focus,
+     * which then falls back to the start of the page.
+     */
+    function setBusy(button, busy) {
+        button.setAttribute('aria-disabled', busy ? 'true' : 'false');
+        button.classList.toggle('disabled', busy);
+    }
+
+    function isBusy(button) {
+        return button.getAttribute('aria-disabled') === 'true';
+    }
+
+    /**
+     * Moves the focus to a result once it is shown, so a keyboard user lands on it and the next
+     * Tab reaches the Continue button.
+     */
+    function focusResult(container) {
+        container.setAttribute('tabindex', '-1');
+        container.focus();
+    }
+
     function setupUpload(i18n) {
         var dropzone       = document.getElementById('newextension-dropzone');
         var fileInput       = document.getElementById('newextension-file-input');
@@ -148,11 +170,11 @@
         });
 
         readButton.addEventListener('click', function () {
-            if (!fileInput.files.length) {
+            if (!fileInput.files.length || isBusy(readButton)) {
                 return;
             }
 
-            readButton.disabled = true;
+            setBusy(readButton, true);
             continueButton.classList.add('d-none');
             renderStatus(resultContainer, i18n.msgUploading);
 
@@ -168,7 +190,7 @@
                     return response.json();
                 })
                 .then(function (result) {
-                    readButton.disabled = false;
+                    setBusy(readButton, false);
 
                     if (result.success) {
                         renderDetectedData(resultContainer, i18n, result.data);
@@ -176,10 +198,13 @@
                     } else {
                         renderError(resultContainer, result.message || i18n.msgError);
                     }
+
+                    focusResult(resultContainer);
                 })
                 .catch(function () {
-                    readButton.disabled = false;
+                    setBusy(readButton, false);
                     renderError(resultContainer, i18n.msgError);
+                    focusResult(resultContainer);
                 });
         });
     }
@@ -197,15 +222,20 @@
         readButton.addEventListener('click', function () {
             var url = urlInput.value.trim();
 
+            if (isBusy(readButton)) {
+                return;
+            }
+
             continueButton.classList.add('d-none');
 
             if (!url) {
                 renderError(resultContainer, i18n.msgGitUrlRequired);
+                urlInput.focus();
 
                 return;
             }
 
-            readButton.disabled = true;
+            setBusy(readButton, true);
             renderStatus(resultContainer, i18n.msgReadingGit);
 
             var formData = new FormData();
@@ -220,7 +250,7 @@
                     return response.json();
                 })
                 .then(function (result) {
-                    readButton.disabled = false;
+                    setBusy(readButton, false);
 
                     if (result.success) {
                         renderDetectedData(resultContainer, i18n, result.data);
@@ -228,10 +258,13 @@
                     } else {
                         renderError(resultContainer, result.message || i18n.msgError);
                     }
+
+                    focusResult(resultContainer);
                 })
                 .catch(function () {
-                    readButton.disabled = false;
+                    setBusy(readButton, false);
                     renderError(resultContainer, i18n.msgError);
+                    focusResult(resultContainer);
                 });
         });
     }

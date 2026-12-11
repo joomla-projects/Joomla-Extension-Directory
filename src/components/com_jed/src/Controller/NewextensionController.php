@@ -114,10 +114,14 @@ class NewextensionController extends FormController
 
         Factory::getApplication()->setUserState(NewextensionModel::SESSION_KEY, null);
 
-        $this->setMessage(Text::_('COM_JED_ITEM_SAVED_SUCCESSFULLY'));
-        $this->setRedirect(
-            Route::_('index.php?option=com_jed&view=extensionform&layout=edit&id=' . (int) $extensionId, false)
-        );
+        $this->setMessage(Text::_('COM_JED_NEWEXTENSION_SUBMITTED'));
+
+        // Without core.edit.own the edit form answers 401, so such a submitter goes to the dashboard.
+        $target = $this->getModel('Extensionform', 'Site')->isAuthorised((int) $extensionId)
+            ? 'index.php?option=com_jed&view=extensionform&layout=edit&id=' . (int) $extensionId
+            : 'index.php?option=com_jed&view=dashboard';
+
+        $this->setRedirect(Route::_($target, false));
     }
 
     /**

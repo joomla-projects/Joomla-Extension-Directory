@@ -53,8 +53,8 @@ $manualUrl = Route::_('index.php?option=com_jed&task=newextension.manual&' . Ses
                         <p class="newextension-dropzone-text">
                             <?php echo Text::_('COM_JED_NEWEXTENSION_UPLOAD_DROPZONE_LABEL'); ?>
                         </p>
-                        <input type="file" id="newextension-file-input" class="visually-hidden" accept=".zip"/>
                     </div>
+                    <input type="file" id="newextension-file-input" class="visually-hidden" accept=".zip" tabindex="-1"/>
 
                     <p class="newextension-selected-filename d-none" id="newextension-selected-filename"></p>
 

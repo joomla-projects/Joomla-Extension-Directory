@@ -31,7 +31,11 @@ $wa = $this->getDocument()->getWebAssetManager();
 $wa->useScript('keepalive')
     ->useScript('form.validate')
     ->useScript('webcomponent.field-subform')
+    ->useScript('com_jed.form-tab-errors')
+    ->useStyle('com_jed.form-tab-errors')
     ->useStyle('com_jed.submitextension');
+
+Text::script('COM_JED_TAB_HAS_ERRORS');
 
 $isLoggedIn  = JedHelper::isLoggedIn();
 $redirectURL = JedHelper::getLoginlink();
