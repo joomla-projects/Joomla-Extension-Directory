@@ -194,5 +194,8 @@ describe('Workflow part 2: reviewer writes a review, admin moderates it', { test
     cy.contains('Bypass probe').should('exist')
     cy.get('#markup-probe').should('not.exist')
     cy.contains('<i id="markup-probe">').should('exist')
+
+    // The reviewed version is named as such (#133)
+    cy.contains('.accordion-button', /^\s*Version \S+ -/).should('exist')
   })
 })
