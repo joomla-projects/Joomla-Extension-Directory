@@ -63,6 +63,15 @@ class TicketModel extends AdminModel
         $value->ticket_status        = Text::_('COM_JED_TICKETS_TICKET_STATUS_OPTION_' . strtoupper((string) $value->ticket_status));
         $value->ticket_category_type = $this->getTicketCategory((int) $value->ticket_category_type);
 
+        // Tickets the JED opens itself have no category; name what they are about instead.
+        if ($value->ticket_category_type === '') {
+            $type = TicketType::tryFrom((int) ($value->linked_item_type ?? 0));
+
+            $value->ticket_category_type = $type === null
+                ? Text::_('COM_JED_TICKETS_LINKED_ITEM_TYPE_OPTION_UNKNOWN')
+                : Text::_('COM_JED_TICKETS_LINKED_ITEM_TYPE_OPTION_' . strtoupper($type->name));
+        }
+
         return $value;
     }
 

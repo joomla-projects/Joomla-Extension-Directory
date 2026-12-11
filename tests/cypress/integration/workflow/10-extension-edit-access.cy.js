@@ -120,11 +120,19 @@ describe('Extension edit form: access and validation', { testIsolation: false },
     editFormShown()
 
     cy.get('#jform_name').clear()
+
+    // Submit from another tab: the tab holding the error must say so, and open with the focus on it
+    cy.get('#extensionformTab button[role="tab"]').filter((_, el) => el.textContent.trim() === 'Links').click()
     cy.get('#form-extension button[type=submit]').click()
 
     // Still on the form, with the name flagged, and the listing keeps its name
     editFormShown()
     cy.get('#jform_name').should('have.class', 'invalid').and('have.attr', 'aria-invalid', 'true')
+    cy.get('#extensionformTab button[role="tab"][aria-controls="common"]')
+      .should('have.class', 'jed-tab-invalid')
+      .and('have.attr', 'aria-selected', 'true')
+      .and('contain.text', 'contains errors')
+    cy.focused().should('have.id', 'jform_name')
     cy.request(detailUrl()).its('body').should('contain', extension.extensionName)
   })
 

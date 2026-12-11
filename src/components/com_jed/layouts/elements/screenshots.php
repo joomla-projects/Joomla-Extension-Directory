@@ -56,6 +56,7 @@ if ($screenshots === []) {
                          ); ?>"
                          loading="lazy" decoding="async"
                          class="rounded border" style="max-height: 160px; width: auto;">
+                    <span class="visually-hidden"><?php echo Text::_('COM_JED_OPENS_NEW_WINDOW'); ?></span>
                 </a>
             </li>
         <?php endforeach; ?>

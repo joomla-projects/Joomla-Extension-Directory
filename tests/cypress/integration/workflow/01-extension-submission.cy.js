@@ -75,15 +75,7 @@ describe('Workflow part 1: extension owner registers and submits a new extension
     cy.fillRequiredListingFields()
     cy.get('#form-newextension button[type=submit]').click()
 
-    // NewextensionController::save() redirects into the (edit-only) Extensionform view for
-    // the freshly-created extension, carrying its new id in the URL. SEF routing (on for this
-    // site) rewrites this to /index.php/component/jed/extensionform?layout=edit&id=<n> - no
-    // literal "view=extensionform" in the URL - so just match the view name itself and pull
-    // "id" out of the query string, which is unaffected by SEF path rewriting either way.
-    cy.url({ timeout: 20000 }).should('include', 'extensionform').then((url) => {
-      state.extensionId = new URL(url).searchParams.get('id')
-      expect(state.extensionId, 'new extension id').to.not.be.null
-    })
+    cy.newListingId(state.extensionName).then((id) => { state.extensionId = id })
 
     cy.visit('index.php?option=com_jed&view=dashboard')
     cy.contains('.com-jed-dashboard tr', state.extensionName).find('.badge').should('contain.text', 'Awaiting approval')

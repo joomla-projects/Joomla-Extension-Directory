@@ -16,16 +16,16 @@
                label="COM_JED_ORGANISATION_FIELD_WEBSITE_LABEL"/>
     </fieldset>
     <fieldset name="contact" label="COM_JED_ORGANISATION_FIELDSET_CONTACT">
-        <field name="contact_name" type="text" maxlength="255" filter="string"
+        <field name="contact_name" type="text" maxlength="255" filter="string" autocomplete="name"
                label="COM_JED_ORGANISATION_FIELD_CONTACT_NAME_LABEL"/>
-        <field name="contact_email" type="email" required="true" maxlength="255" filter="string" validate="email"
+        <field name="contact_email" type="email" required="true" maxlength="255" filter="string" validate="email" autocomplete="email"
                label="COM_JED_ORGANISATION_FIELD_CONTACT_EMAIL_LABEL"
                description="COM_JED_ORGANISATION_FIELD_CONTACT_EMAIL_DESC"/>
-        <field name="contact_phone" type="tel" maxlength="50" filter="string"
+        <field name="contact_phone" type="tel" maxlength="50" filter="string" autocomplete="tel"
                label="COM_JED_ORGANISATION_FIELD_CONTACT_PHONE_LABEL"/>
-        <field name="address" type="textarea" rows="3" filter="string"
+        <field name="address" type="textarea" rows="3" filter="string" autocomplete="street-address"
                label="COM_JED_ORGANISATION_FIELD_ADDRESS_LABEL"/>
-        <field name="country" type="text" maxlength="2" size="2" filter="cmd"
+        <field name="country" type="text" maxlength="2" size="2" filter="cmd" autocomplete="country"
                label="COM_JED_ORGANISATION_FIELD_COUNTRY_LABEL"
                description="COM_JED_ORGANISATION_FIELD_COUNTRY_DESC"/>
     </fieldset>
