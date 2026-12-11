@@ -196,6 +196,7 @@ class NewextensionModel extends FormModel
         // which is not necessarily the member who submitted it.
         $data['owner']           = $ownerId;
         $data['organisation_id'] = $organisationId;
+        $data['logo']            = $this->storeUploadedLogo($extensionId, '');
         unset($data['created']);
 
         $table = $this->getTable();

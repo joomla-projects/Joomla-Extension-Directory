@@ -303,6 +303,31 @@ class ExtensionformModel extends FormModel
     }
 
     /**
+     * The listing image of the latest revision, the one the edit form shows.
+     *
+     * @param int $extensionId The extension ID
+     *
+     * @return string
+     *
+     * @since 4.0.0
+     */
+    private function latestLogo(int $extensionId): string
+    {
+        $db = $this->getDatabase();
+
+        return (string) $db->setQuery(
+            $db->getQuery(true)
+                ->select($db->quoteName('logo'))
+                ->from($db->quoteName('#__jed_extensions_history'))
+                ->where($db->quoteName('extension_id') . ' = :eid')
+                ->bind(':eid', $extensionId, ParameterType::INTEGER)
+                ->order($db->quoteName('id') . ' DESC'),
+            0,
+            1
+        )->loadResult();
+    }
+
+    /**
      * Method to get an object.
      *
      * Only ever loads an EXISTING extension: the most recent (highest id) row in
@@ -538,6 +563,7 @@ class ExtensionformModel extends FormModel
         $data['active']          = 1;
         $data['owner']           = $ownerId;
         $data['organisation_id'] = OrganisationAccess::organisationIdOf($extensionId);
+        $data['logo']            = $this->storeUploadedLogo($extensionId, $this->latestLogo($extensionId));
         unset($data['created']); // ExtensionHistoryTable::bind() sets this for new rows
 
         // Only one history entry may be active per extension; deactivate the rest
