@@ -3,6 +3,8 @@
     <fieldset name="common" label="COM_JED_FIELDSET_COMMON_LABEL">
         <field name="id" type="hidden" readonly="true" class="readonly" default="0" description="JGLOBAL_FIELD_ID_DESC"/>
         <field name="name" filter="safehtml" type="text" label="JGLOBAL_TITLE" required="true"/>
+        <field name="extension_version" filter="string" type="text" maxlength="50" required="true"
+               label="COM_JED_GENERAL_VERSION_LABEL" description="COM_JED_EXTENSION_VERSION_DESCR"/>
         <field name="alias" type="text" class="inputbox" readonly="" generator="title" label="JFIELD_ALIAS_LABEL"/>
         <field name="catid" extension="com_jed" type="category" published="1" multiple="false" required="true"
                label="COM_JED_GENERAL_CATEGORY_PRIMARY_LABEL"

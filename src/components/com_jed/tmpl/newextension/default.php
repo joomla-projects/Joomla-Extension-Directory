@@ -114,6 +114,7 @@ $manualUrl = Route::_('index.php?option=com_jed&task=newextension.manual&' . Ses
      data-msg-error="<?php echo $this->escape(Text::_('COM_JED_NEWEXTENSION_STATUS_ERROR')); ?>"
      data-msg-git-url-required="<?php echo $this->escape(Text::_('COM_JED_NEWEXTENSION_GIT_URL_REQUIRED')); ?>"
      data-label-name="<?php echo $this->escape(Text::_('COM_JED_GENERAL_TITLE_LABEL')); ?>"
+     data-label-version="<?php echo $this->escape(Text::_('COM_JED_GENERAL_VERSION_LABEL')); ?>"
      data-label-developer-url="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_DEVELOPER_URL_LABEL')); ?>"
      data-label-developer-email="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_DEVELOPER_EMAIL_LABEL')); ?>"
      data-label-update-url="<?php echo $this->escape(Text::_('COM_JED_EXTENSION_UPDATE_URL_LABEL')); ?>"

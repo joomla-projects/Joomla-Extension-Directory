@@ -334,14 +334,15 @@ class NewextensionModel extends FormModel
         $description = $parser->getDescription();
 
         $data = [
-            'name'            => $parser->getName(),
-            'developer_url'   => $parser->getAuthorUrl(),
-            'developer_email' => $parser->getAuthorEmail(),
-            'update_url'      => $updateUrl,
-            'uses_updater'    => $updateUrl !== '' ? 1 : 0,
-            'changelog_url'   => $parser->getChangelogUrl(),
-            'extension_types' => $this->mapExtensionTypes($parser->getExtensionTypes()),
-            'license'         => self::mapLicense($parser->getLicense()),
+            'name'              => $parser->getName(),
+            'extension_version' => $parser->getVersion(),
+            'developer_url'     => $parser->getAuthorUrl(),
+            'developer_email'   => $parser->getAuthorEmail(),
+            'update_url'        => $updateUrl,
+            'uses_updater'      => $updateUrl !== '' ? 1 : 0,
+            'changelog_url'     => $parser->getChangelogUrl(),
+            'extension_types'   => $this->mapExtensionTypes($parser->getExtensionTypes()),
+            'license'           => self::mapLicense($parser->getLicense()),
             // A bare language key (COM_FOO_XML_DESCRIPTION) means nothing outside the package.
             'description' => preg_match('/^[A-Z][A-Z0-9_]+$/', $description) ? '' : $description,
         ];

@@ -31,6 +31,7 @@
     function renderDetectedData(container, i18n, data) {
         var rows = [
             [i18n.labelName, data.name],
+            [i18n.labelVersion, data.extension_version],
             [i18n.labelDeveloperUrl, data.developer_url],
             [i18n.labelDeveloperEmail, data.developer_email],
             [i18n.labelUpdateUrl, data.update_url],
