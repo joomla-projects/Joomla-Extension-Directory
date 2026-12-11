@@ -27,7 +27,11 @@ HTMLHelper::_('bootstrap.tooltip');
 $wa = $this->getDocument()->getWebAssetManager();
 $wa->useScript('keepalive')
     ->useScript('form.validate')
-    ->useScript('webcomponent.field-subform');
+    ->useScript('webcomponent.field-subform')
+    ->useScript('com_jed.form-tab-errors')
+    ->useStyle('com_jed.form-tab-errors');
+
+Text::script('COM_JED_TAB_HAS_ERRORS');
 ?>
 <div class="newextension-form front-end-edit">
     <h1><?php echo Text::_('COM_JED_NEWEXTENSION_PAGE_TITLE'); ?></h1>
