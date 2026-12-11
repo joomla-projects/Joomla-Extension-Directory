@@ -84,10 +84,10 @@ $listDirn  = $this->escape($this->state->get('list.direction'));
                         <td scope="col" class="w-5 d-none d-md-table-cell ">
                             <?php echo Text::_('COM_JED_EXTENSION_VERSIONS_LABEL'); ?>
                         </td>
-                        <td scope="col" class="w-10 d-none d-md-table-cell ">
+                        <td scope="col" class="w-10 d-none d-md-table-cell text-nowrap">
                             <?php echo HTMLHelper::_('searchtools.sort', 'COM_JED_EXTENSION_LAST_UPDATED_LABEL', 'a.modified', $listDirn, $listOrder); ?>
                         </td>
-                        <td scope="col" class="w-10 d-none d-md-table-cell ">
+                        <td scope="col" class="w-10 d-none d-md-table-cell text-nowrap">
                             <?php echo HTMLHelper::_('searchtools.sort', 'COM_JED_EXTENSION_DATE_ADDED_LABEL', 'a.created', $listDirn, $listOrder); ?>
                         </td>
                         <td scope="col" class="w-3 d-none d-lg-table-cell">
@@ -179,19 +179,11 @@ $listDirn  = $this->escape($this->state->get('list.direction'));
                             <td>
                                 <?php echo (int) $item->versions; ?>
                             </td>
-                            <td>
-                                <?php
-                        echo JedHelper::prettyDate($item->modified);
-
-                        ?>
+                            <td class="text-nowrap">
+                                <?php echo JedHelper::prettyDate($item->modified); ?>
                             </td>
-                            <td>
-
-                                <?php
-
-                        echo JedHelper::prettyDate($item->created);
-
-                        ?>
+                            <td class="text-nowrap">
+                                <?php echo JedHelper::prettyDate($item->created); ?>
                             </td>
                             <td>
                                 <?php echo $item->id; ?>
