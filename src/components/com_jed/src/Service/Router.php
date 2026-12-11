@@ -136,6 +136,41 @@ class Router extends RouterView
     }
 
     /**
+     * A listing or category with no menu item of its own belongs under a Browse Extensions list.
+     *
+     * Without one, strict routing leaves the link without an Itemid, and Joomla then treats the
+     * home menu item as the current page: its title and its highlighted menu entry (#148, #149).
+     *
+     * @param array $query The URL query to preprocess.
+     *
+     * @return array
+     *
+     * @since 4.0.0
+     */
+    public function preprocess($query)
+    {
+        $query = parent::preprocess($query);
+
+        if (!\in_array($query['view'] ?? '', ['extension', 'category'], true)) {
+            return $query;
+        }
+
+        $item = isset($query['Itemid']) ? $this->menu->getItem((int) $query['Itemid']) : null;
+
+        if ($item !== null && $item->component === 'com_jed') {
+            return $query;
+        }
+
+        $browse = $this->menu->getItems(['link', 'language'], ['index.php?option=com_jed&view=extensions', ['*', $query['lang'] ?? '*']], true);
+
+        if ($browse !== null) {
+            $query['Itemid'] = $browse->id;
+        }
+
+        return $query;
+    }
+
+    /**
      * Method to get the segment(s) for a category
      *
      * @param string $segment Segment to retrieve the ID for

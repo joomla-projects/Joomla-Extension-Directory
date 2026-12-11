@@ -151,6 +151,17 @@ class HtmlView extends BaseHtmlView
             $this->params->def('page_heading', Text::_('COM_JED_DEFAULT_PAGE_TITLE'));
         }
 
+        // A menu item for another page (a browse list, or the home page as a fallback) must not
+        // give this listing its title: the tab and screen readers should name the listing (#148).
+        $isThisListing = $menu
+            && ($menu->query['option'] ?? '') === 'com_jed'
+            && ($menu->query['view'] ?? '') === 'extension'
+            && (int) ($menu->query['id'] ?? 0) === (int) ($this->item->id ?? 0);
+
+        if (!$isThisListing && !empty($this->item->name)) {
+            $this->params->set('page_title', $this->item->name);
+        }
+
         $title = $this->params->get('page_title', '');
 
         if (empty($title)) {

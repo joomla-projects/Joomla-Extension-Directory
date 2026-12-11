@@ -38,7 +38,8 @@
         { "title": "Compatible with J4", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "40" } },
         { "title": "Compatible with J5", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "50" } },
         { "title": "Compatible with J5 (with b/c plugin)", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "51" } },
-        { "title": "Compatible with J6", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "60" } }
+        { "title": "Compatible with J6", "link": "index.php?option=com_jed&view=extensions", "params": { "joomla_version": "60" } },
+        { "title": "Categories", "link": "index.php?option=com_jed&view=categories&id=0", "params": { "menu_show": 0 } }
       ]
     },
     {
