@@ -60,7 +60,14 @@ describe('Workflow part 2: reviewer writes a review, admin moderates it', { test
       cy.get(`#jform_${field}`).invoke('val', value)
       cy.get(`input[name="jform[${field}]___is_empty"]`).invoke('val', '0')
     }
-    setRating('functionality', '4.5')
+    // Functionality through the named range control keyboard users get (Cypress cannot press arrow
+    // keys on a range input, so the value is set and the input event sent).
+    cy.get('#jform_functionality_control')
+      .should('have.attr', 'aria-labelledby', 'jform_functionality-lbl')
+      .invoke('val', '4.5')
+      .trigger('input', { force: true })
+    cy.get('#jform_functionality').should('have.value', '4.5')
+    cy.get('#jform_functionality_control').should('have.attr', 'aria-valuetext').and('contain', '4.5')
     setRating('ease_of_use', '4')
 
     cy.get('#jform_functionality_comment').type('Does exactly what it says, works out of the box.')

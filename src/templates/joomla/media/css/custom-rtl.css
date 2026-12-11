@@ -1,0 +1,35 @@
+/*
+ * JED additions to the joomla.org template. This file is not part of the upstream template,
+ * so template updates leave it alone.
+ */
+
+/*
+ * Joomla's form validator (media/system/js/fields/validate.js) marks an invalid field and its
+ * label with .invalid and adds a .form-control-feedback message to the label. Show them like
+ * Bootstrap's .is-invalid, as the core templates do.
+ */
+label.invalid,
+.form-control-feedback {
+  color: var(--bs-form-invalid-color);
+}
+
+.form-control-feedback {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.875em;
+  font-weight: normal;
+}
+
+.form-control.invalid,
+.form-select.invalid,
+.form-check-input.invalid,
+fieldset.invalid {
+  border-color: var(--bs-form-invalid-border-color);
+}
+
+.form-control.invalid:focus,
+.form-select.invalid:focus,
+.form-check-input.invalid:focus {
+  border-color: var(--bs-form-invalid-border-color);
+  box-shadow: 0 0 0 0.25rem rgba(var(--bs-danger-rgb), 0.25);
+}

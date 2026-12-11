@@ -1,0 +1,28 @@
+/* ==========================================================================
+   Favourite (bookmark) button
+   ========================================================================== */
+
+/* At least 32 x 32 px to click (WCAG 2.5.8), above the link covering the card */
+.jed-favorite-btn {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.card__title-row {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  justify-content: space-between;
+
+  .jed-favorite-btn {
+    margin: -6px -6px 0 0;
+  }
+}

@@ -250,6 +250,26 @@
       "version": "4.0.0"
     },
     {
+      "name": "com_jed.form-tab-errors",
+      "type": "script",
+      "uri": "media/com_jed/js/form-tab-errors.js",
+      "dependencies": [
+        "core"
+      ],
+      "attributes": {
+        "defer": true
+      },
+      "package": "jed",
+      "version": "4.0.0"
+    },
+    {
+      "name": "com_jed.form-tab-errors",
+      "type": "style",
+      "uri": "media/com_jed/css/form-tab-errors.css",
+      "package": "jed",
+      "version": "4.0.0"
+    },
+    {
       "name": "com_jed.form_validate",
       "type": "script",
       "uri": "media/com_jed/js/form_validate.js",

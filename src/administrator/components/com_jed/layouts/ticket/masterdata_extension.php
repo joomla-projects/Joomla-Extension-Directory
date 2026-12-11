@@ -26,7 +26,7 @@ use Joomla\CMS\Router\Route;
 $extension = $displayData->pending ?? $displayData->live ?? null;
 $fields    = [
     'name'              => 'JGLOBAL_TITLE',
-    'catid'             => 'COM_JED_GENERAL_CATEGORY_ID_LABEL',
+    'catid'             => 'JCATEGORY',
     'type'              => 'COM_JED_GENERAL_TYPE_LABEL',
     'state'             => 'JSTATUS',
     'extension_version' => 'COM_JED_GENERAL_VERSION_LABEL',

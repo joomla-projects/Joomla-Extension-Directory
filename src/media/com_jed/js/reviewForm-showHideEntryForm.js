@@ -22,6 +22,15 @@ continuebutton.addEventListener('click', function () {
        // guidelinesform.style.display = 'none';
         continuebutton.style.display = 'none';
 
+        // The button just hid itself, which drops the focus to the start of the page: take the
+        // reader to the form instead.
+        const firstField = reviewform.querySelector('input:not([type="hidden"]), textarea, select');
+
+        if (firstField) {
+            firstField.focus({ preventScroll: true });
+            firstField.scrollIntoView({ block: 'center' });
+        }
+
 })
 
 

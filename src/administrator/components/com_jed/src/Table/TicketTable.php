@@ -91,8 +91,9 @@ class TicketTable extends Table
         $date = Factory::getDate();
         $user = Factory::getApplication()->getIdentity();
 
+        // 0 is a real value here ("New", "Registered User"); only a missing value is emptied.
         foreach (['ticket_origin', 'ticket_status'] as $field) {
-            if (isset($src[$field]) && $src[$field]) {
+            if (isset($src[$field]) && $src[$field] !== '') {
                 if (is_array($src[$field])) {
                     $src[$field] = implode(',', $src[$field]);
                 }

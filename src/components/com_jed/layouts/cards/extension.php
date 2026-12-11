@@ -66,25 +66,33 @@ $count    = (int) ($reviewCount ?? 0);
     <div class="card card--extension">
         <div class="card__image">
             <div class="image-placeholder">
+                <span class="card__image-fallback" aria-hidden="true">
+                    <span class="fab fa-joomla"></span>
+                    <span class="visually-hidden"><?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?></span>
+                </span>
                 <?php if (!empty($image)) : ?>
                     <a href="<?php echo $link; ?>" tabindex="-1" aria-hidden="true">
                         <img src="<?php echo htmlspecialchars($image, ENT_QUOTES, 'UTF-8'); ?>"
-                             alt="" loading="lazy" decoding="async">
+                             alt="" loading="lazy" decoding="async"
+                             onerror="this.hidden=true">
                     </a>
                 <?php endif; ?>
             </div>
         </div>
 
         <div class="card__header">
-            <a href="<?php echo $link; ?>" class="card__extension-title">
-                <?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?>
-            </a>
-            <?php if (!empty($id) && JedHelper::isLoggedIn()) : ?>
-                <?php echo LayoutHelper::render('elements.favoritebutton', [
-                    'extensionId' => (int) $id,
-                    'isFavorited' => !empty($isFavorited),
-                ]); ?>
-            <?php endif; ?>
+            <div class="card__title-row">
+                <a href="<?php echo $link; ?>" class="card__extension-title">
+                    <?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?>
+                </a>
+                <?php if (!empty($id) && JedHelper::isLoggedIn()) : ?>
+                    <?php echo LayoutHelper::render('elements.favoritebutton', [
+                        'extensionId' => (int) $id,
+                        'isFavorited' => !empty($isFavorited),
+                        'title'       => (string) $title,
+                    ]); ?>
+                <?php endif; ?>
+            </div>
 
             <?php if (!empty($developer)) : ?>
                 <div class="card__extension-developer">
