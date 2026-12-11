@@ -3,7 +3,8 @@
     Global roles and what they may do (8.8). Four groups are expected to map onto these actions:
     Developer, JED team, VEL team, Super Admin. The mapping itself is per-installation data, set
     in Global Configuration - this file only has to name every action so there is something to
-    map onto, which is what it was missing.
+    map onto, which is what it was missing. The install script grants Create and Edit Own to
+    Registered (the developers) while com_jed has no permissions of its own.
 
     Two kinds of rule live in JED and only one of them is here. This file governs *global* rights
     - may this group approve anything at all. Whether a given person may touch a given extension

@@ -12,6 +12,7 @@
 // phpcs:enable PSR1.Files.SideEffects
 
 use Jed\Component\Jed\Administrator\Helper\ContentTypeHelper;
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Language\Text;
@@ -87,10 +88,46 @@ class Com_JedInstallerScript
         $this->createMailTemplates();
         $this->seedBlockReasons();
         $this->migrateToOrganisations();
+        $this->grantDeveloperPermissions();
 
         echo Text::_('COM_JED_INSTALLERSCRIPT_POSTFLIGHT');
 
         return true;
+    }
+
+    /**
+     * Lets the group new users join (Registered) check URLs and edit their own listings.
+     *
+     * Only while com_jed has no permissions of its own, so a site's settings are never changed.
+     * Not core.edit: in com_jed that is the JED team's right to edit and see every listing.
+     *
+     * @return void
+     *
+     * @since 4.0.0
+     */
+    private function grantDeveloperPermissions(): void
+    {
+        $db    = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db->getQuery(true)
+            ->select($db->quoteName('rules'))
+            ->from($db->quoteName('#__assets'))
+            ->where($db->quoteName('name') . ' = ' . $db->quote('com_jed'));
+
+        $rules = $db->setQuery($query)->loadResult();
+
+        if ($rules === null || !empty(json_decode((string) $rules, true))) {
+            return;
+        }
+
+        $group = (int) ComponentHelper::getParams('com_users')->get('new_usertype', 2);
+        $rules = json_encode(['core.create' => [$group => 1], 'core.edit.own' => [$group => 1]]);
+
+        $query = $db->getQuery(true)
+            ->update($db->quoteName('#__assets'))
+            ->set($db->quoteName('rules') . ' = ' . $db->quote($rules))
+            ->where($db->quoteName('name') . ' = ' . $db->quote('com_jed'));
+
+        $db->setQuery($query)->execute();
     }
 
     /**

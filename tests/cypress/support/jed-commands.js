@@ -22,30 +22,6 @@ Cypress.Commands.add('loadJsonState', (name) => {
 })
 
 /**
- * "1" = Allowed, "" = Not Set/Inherited: the Edit Own action of com_jed for the Registered group.
- * A clean install grants it to nobody, so a front end owner is refused the edit form until it is set.
- */
-Cypress.Commands.add('setRegisteredEditOwn', (value) => {
-  cy.doAdministratorLogin(Cypress.env('username'), Cypress.env('password'), false)
-
-  cy.visit('administrator/index.php?option=com_config&view=component&component=com_jed')
-  cy.get('#configTabs button[role="tab"]').contains('Permissions').click()
-
-  // Scoped off the clicked tab's own aria-controls: the group's numeric id is an install default
-  cy.get('#permissions-sliders button[role="tab"]').contains('Registered')
-    .click()
-    .invoke('attr', 'aria-controls')
-    .then((panelId) => {
-      cy.get(`#${panelId}`).contains('tr', 'Edit Own').find('select').select(value)
-    })
-
-  cy.get('#toolbar-apply').click()
-  cy.get('#system-message-container').should('contain.text', 'Configuration saved')
-
-  cy.doAdministratorLogout()
-})
-
-/**
  * Registers `owner` ({ name, username, password, email }), has them submit a new listing called
  * `name` through the manual path, then approves and publishes it as admin. Yields
  * { extensionId, extensionCatId, extensionName }. Leaves nobody logged in.
