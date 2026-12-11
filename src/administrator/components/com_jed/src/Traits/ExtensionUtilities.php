@@ -580,6 +580,14 @@ trait ExtensionUtilities
         $db     = $this->getDatabase();
         $userId = (int) Factory::getApplication()->getIdentity()->id;
 
+        // New screenshots go after the existing ones, in the order of the form's rows.
+        $ordering = (int) $db->setQuery(
+            $db->getQuery(true)
+                ->select('MAX(' . $db->quoteName('ordering') . ')')
+                ->from($db->quoteName('#__jed_extensions_images'))
+                ->where($db->quoteName('extension_id') . ' = ' . $extensionId)
+        )->loadResult();
+
         foreach ($rows as $rowKey => $row) {
             $upload = $this->extractUploadedFile($files, 'images', (string) $rowKey, 'filename');
 
@@ -603,7 +611,7 @@ trait ExtensionUtilities
                             $extensionId,
                             $db->quote($storedName),
                             (int) ($row['state'] ?? 1),
-                            (int) ($row['ordering'] ?? 0),
+                            ++$ordering,
                             $userId,
                             $userId,
                         ]
