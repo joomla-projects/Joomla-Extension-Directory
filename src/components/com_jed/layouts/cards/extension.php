@@ -76,15 +76,18 @@ $count    = (int) ($reviewCount ?? 0);
         </div>
 
         <div class="card__header">
-            <a href="<?php echo $link; ?>" class="card__extension-title">
-                <?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?>
-            </a>
-            <?php if (!empty($id) && JedHelper::isLoggedIn()) : ?>
-                <?php echo LayoutHelper::render('elements.favoritebutton', [
-                    'extensionId' => (int) $id,
-                    'isFavorited' => !empty($isFavorited),
-                ]); ?>
-            <?php endif; ?>
+            <div class="card__title-row">
+                <a href="<?php echo $link; ?>" class="card__extension-title">
+                    <?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?>
+                </a>
+                <?php if (!empty($id) && JedHelper::isLoggedIn()) : ?>
+                    <?php echo LayoutHelper::render('elements.favoritebutton', [
+                        'extensionId' => (int) $id,
+                        'isFavorited' => !empty($isFavorited),
+                        'title'       => (string) $title,
+                    ]); ?>
+                <?php endif; ?>
+            </div>
 
             <?php if (!empty($developer)) : ?>
                 <div class="card__extension-developer">
