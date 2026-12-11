@@ -278,7 +278,9 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
                                     data-bs-toggle="collapse" data-bs-target="#<?php echo $slideId; ?>"
                                     aria-expanded="<?php echo $expanded ? 'true' : 'false'; ?>"
                                     aria-controls="<?php echo $slideId; ?>">
-                                <?php echo htmlspecialchars((string) $rev->version, ENT_QUOTES, 'UTF-8'); ?> -
+                                <?php if ((string) $rev->version !== '') : ?>
+                                    <?php echo Text::sprintf('COM_JED_REVIEWS_VERSION_REVIEWED', htmlspecialchars((string) $rev->version, ENT_QUOTES, 'UTF-8')); ?> -
+                                <?php endif; ?>
                                 <?php echo htmlspecialchars((string) $rev->title, ENT_QUOTES, 'UTF-8'); ?> -
                                 <?php echo JedscoreHelper::getStars($rev->overall_score); ?>
                                 <?php echo JedHelper::prettyShortDate($rev->created_on); ?>
