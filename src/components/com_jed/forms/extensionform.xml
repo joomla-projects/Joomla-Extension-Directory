@@ -7,10 +7,11 @@
         <field name="alias" type="text" class="inputbox" readonly="" generator="title" label="JFIELD_ALIAS_LABEL" hint="JALIAS"/>
         <field name="catid" extension="com_jed" type="category" published="1" multiple="false" required="true"
                label="COM_JED_GENERAL_CATEGORY_PRIMARY_LABEL"
-               hint="COM_JED_GENERAL_CATEGORY_PRIMARY_LABEL"/>
+               hint="COM_JED_GENERAL_CATEGORY_PRIMARY_HINT"/>
         <field name="categories" extension="com_jed" type="category" published="1" multiple="true"
-               label="COM_JED_EXTENSION_CATEGORIES_LABEL"
-               hint="COM_JED_EXTENSION_CATEGORIES_LABEL"/>
+               label="COM_JED_EXTENSION_ADDITIONAL_CATEGORIES_LABEL"
+               description="COM_JED_EXTENSION_ADDITIONAL_CATEGORIES_DESCR"
+               hint="COM_JED_EXTENSION_ADDITIONAL_CATEGORIES_HINT"/>
         <field name="tags" type="tag" label="JTAG" multiple="true"/>
         <field name="owner" type="hidden" readonly="true" filter="unset"/>
     </fieldset>
