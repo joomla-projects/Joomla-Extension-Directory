@@ -35,7 +35,9 @@
             [i18n.labelDeveloperEmail, data.developer_email],
             [i18n.labelUpdateUrl, data.update_url],
             [i18n.labelChangelogUrl, data.changelog_url],
-            [i18n.labelExtensionTypes, (data.extension_types || []).join(', ')],
+            [i18n.labelExtensionTypes, (data.extension_types || []).map(function (type) {
+                return typeLabel(i18n, type);
+            }).join(', ')],
         ];
 
         var dl = document.createElement('dl');
@@ -53,6 +55,15 @@
 
         container.innerHTML = '';
         container.appendChild(dl);
+    }
+
+    /**
+     * The form's checkbox label for an extension_types value (com -> Component).
+     */
+    function typeLabel(i18n, type) {
+        var key = 'type' + type.charAt(0).toUpperCase() + type.slice(1);
+
+        return i18n[key] || type;
     }
 
     function renderError(container, message) {
