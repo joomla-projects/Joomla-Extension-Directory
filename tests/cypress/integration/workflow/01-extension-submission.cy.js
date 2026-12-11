@@ -51,6 +51,9 @@ describe('Workflow part 1: extension owner registers and submits a new extension
 
     cy.get('#jform_name', { timeout: 10000 }).type(state.extensionName)
 
+    // No category is chosen for the developer (#173)
+    cy.get('#jform_catid').should('have.value', '')
+
     cy.get('#jform_catid').then(($select) => {
       // The category field may render as a plain <select> or be wrapped by Joomla's
       // "fancy select" (choices.js) web component depending on the active template -
