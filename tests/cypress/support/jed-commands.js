@@ -24,9 +24,10 @@ Cypress.Commands.add('loadJsonState', (name) => {
 /**
  * Registers `owner` ({ name, username, password, email }), has them submit a new listing called
  * `name` through the manual path, then approves and publishes it as admin. Yields
- * { extensionId, extensionCatId, extensionName }. Leaves nobody logged in.
+ * { extensionId, extensionCatId, extensionName }. Leaves nobody logged in. `fillMore`, if given,
+ * runs on the filled-in form just before it is sent.
  */
-Cypress.Commands.add('submitAndPublishExtension', (owner, name) => {
+Cypress.Commands.add('submitAndPublishExtension', (owner, name, fillMore = null) => {
   const result = { extensionId: null, extensionCatId: null, extensionName: name }
 
   cy.visit('index.php?option=com_users&view=registration')
@@ -62,6 +63,11 @@ Cypress.Commands.add('submitAndPublishExtension', (owner, name) => {
   })
 
   cy.fillRequiredListingFields()
+
+  if (fillMore) {
+    fillMore()
+  }
+
   cy.get('#form-newextension button[type=submit]').click()
 
   cy.newListingId(name).then((id) => { result.extensionId = id })

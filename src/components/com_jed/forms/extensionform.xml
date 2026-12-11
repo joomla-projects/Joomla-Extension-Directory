@@ -92,14 +92,7 @@
     </fieldset>
 
     <fieldset name="media" label="COM_JED_FIELDSET_MEDIA_LABEL">
-        <field
-                name="logo"
-                type="media"
-                label="COM_JED_EXTENSION_LOGO_LABEL"
-                class="input-xxlarge"
-                preview="true"
-                directory=""
-        />
+        <field name="logo" type="listingimage" filter="unset" label="COM_JED_EXTENSION_LOGO_LABEL"/>
         <field name="video" type="text" class="span12" label="COM_JED_EXTENSION_VIDEO_LABEL" description="COM_JED_EXTENSION_VIDEO_DESC"/>
 
         <field name="images"

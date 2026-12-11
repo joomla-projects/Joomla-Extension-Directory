@@ -623,6 +623,28 @@ trait ExtensionUtilities
     }
 
     /**
+     * Store the listing image uploaded with the form, if any.
+     *
+     * @param int    $extensionId The extension ID
+     * @param string $current     The image stored so far, kept when nothing usable was uploaded
+     *
+     * @return string The image to store
+     *
+     * @since 4.0.0
+     */
+    private function storeUploadedLogo(int $extensionId, string $current): string
+    {
+        $files  = (array) Factory::getApplication()->getInput()->files->get('jform', [], 'raw');
+        $upload = $this->extractUpload($files['logo'] ?? null);
+
+        if ($upload === null) {
+            return $current;
+        }
+
+        return $this->moveUploadedExtensionImage($upload, $extensionId) ?? $current;
+    }
+
+    /**
      * Move newly uploaded files into place and insert them into #__jed_extensions_files.
      *
      * @param int   $extensionId The extension ID
@@ -696,8 +718,20 @@ trait ExtensionUtilities
      */
     private function extractUploadedFile(array $files, string $subform, string $rowKey, string $field): ?array
     {
-        $upload = $files[$subform][$rowKey][$field] ?? null;
+        return $this->extractUpload($files[$subform][$rowKey][$field] ?? null);
+    }
 
+    /**
+     * One entry of the request's files, when PHP received it whole; null otherwise.
+     *
+     * @param mixed $upload The entry, with name/tmp_name/size/error.
+     *
+     * @return array|null Array with name/tmp_name/size, or null
+     *
+     * @since 4.0.0
+     */
+    private function extractUpload(mixed $upload): ?array
+    {
         if (!\is_array($upload) || (int) ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             return null;
         }
