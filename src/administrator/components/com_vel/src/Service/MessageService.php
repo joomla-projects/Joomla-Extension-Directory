@@ -78,6 +78,10 @@ class MessageService
      * @return array{participant: object, token: ?string}  The row and, when newly created or
      *                                                       re-keyed, the plain token to mail.
      *
+     * @throws \DomainException  The address is already in the case in another role: a reporter
+     *                           named as the vendor contact, say. The existing participant is
+     *                           left as it is (no new role, no new token).
+     *
      * @since 4.0.0
      */
     public function ensureParticipant(?int $advisoryId, ?int $reportId, ParticipantRole $role, string $name, string $email, ?int $userId = null): array
@@ -98,6 +102,10 @@ class MessageService
         $existing = $this->db->setQuery($query, 0, 1)->loadObject();
 
         if ($existing !== null) {
+            if (self::roleConflicts((string) $existing->role, $role)) {
+                throw new \DomainException(\sprintf('Participant %d is in the case as %s, not as %s.', (int) $existing->id, (string) $existing->role, $role->value));
+            }
+
             $token = null;
 
             // A token that has run out gets renewed so the next mail carries a working link.
@@ -129,6 +137,26 @@ class MessageService
         $this->db->insertObject('#__vel_participants', $row, 'id');
 
         return ['participant' => $row, 'token' => $token];
+    }
+
+    /**
+     * Whether an existing participant may not be used in the role asked for. The e-mail address
+     * is the identity key within a case, so handing a reporter's row out as a vendor (or the
+     * other way round) would mail that person the other role's case link and replace their own.
+     * An "other" participant (an address that wrote in on its own) is not a conflict.
+     *
+     * @param string          $existingRole The role stored on the participant.
+     * @param ParticipantRole $wanted       The role the caller needs.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function roleConflicts(string $existingRole, ParticipantRole $wanted): bool
+    {
+        $existing = ParticipantRole::tryFrom($existingRole) ?? ParticipantRole::OTHER;
+
+        return $existing !== $wanted && $existing !== ParticipantRole::OTHER;
     }
 
     /**
