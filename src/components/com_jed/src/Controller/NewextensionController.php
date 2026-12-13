@@ -14,6 +14,7 @@ namespace Jed\Component\Jed\Site\Controller;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Exception;
+use Jed\Component\Jed\Administrator\Parser\DetectionRateLimit;
 use Jed\Component\Jed\Site\Helper\JedHelper;
 use Jed\Component\Jed\Site\Model\NewextensionModel;
 use Joomla\CMS\Factory;
@@ -142,6 +143,10 @@ class NewextensionController extends FormController
             return;
         }
 
+        if (!$this->withinDetectionLimit()) {
+            return;
+        }
+
         /** @var NewextensionModel $model */
         $model = $this->getModel('Newextension');
 
@@ -173,6 +178,10 @@ class NewextensionController extends FormController
             return;
         }
 
+        if (!$this->withinDetectionLimit()) {
+            return;
+        }
+
         $url = (string) Factory::getApplication()->getInput()->getString('git_url', '');
 
         /** @var NewextensionModel $model */
@@ -185,6 +194,30 @@ class NewextensionController extends FormController
         ob_end_clean();
 
         $this->sendJson($result);
+    }
+
+    /**
+     * Counts a package detection against the user's limit, or answers with a refusal.
+     *
+     * uploadFile and readGit share one budget: each unpacks a zip, and readGit makes the server
+     * download one.
+     *
+     * @return bool  True when the detection may go ahead.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function withinDetectionLimit(): bool
+    {
+        if (DetectionRateLimit::hit((int) Factory::getApplication()->getIdentity()->id)) {
+            return true;
+        }
+
+        $this->sendJson([
+            'success' => false,
+            'message' => Text::sprintf('COM_JED_NEWEXTENSION_DETECT_RATE_LIMIT', DetectionRateLimit::LIMIT, DetectionRateLimit::WINDOW_MINUTES),
+        ]);
+
+        return false;
     }
 
     /**
