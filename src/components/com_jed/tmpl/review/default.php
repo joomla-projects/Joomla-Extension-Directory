@@ -189,7 +189,7 @@ $reportUrl = Route::_(
 
     <?php endif; ?>
 
-<?php if (($isOwnReview && $this->item->state != -2) || JedHelper::isAdminOrSuperUser()) : ?>
+<?php if (($isOwnReview && $this->item->state != -2) || $this->getCurrentUser()->authorise('core.edit.state', 'com_jed')) : ?>
     <a class="btn btn-danger" rel="noopener noreferrer" href="#deleteModal" role="button" data-bs-toggle="modal">
         <?php echo Text::_("JACTION_DELETE"); ?>
     </a>

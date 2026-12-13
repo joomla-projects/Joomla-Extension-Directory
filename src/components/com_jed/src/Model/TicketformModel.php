@@ -143,7 +143,7 @@ class TicketformModel extends FormModel
             if ($table !== false && $table->load($id) && !empty($table->id)) {
                 $user = Factory::getApplication()->getIdentity();
                 $id   = $table->id;
-                if (JedHelper::isAdminOrSuperUser() || $table->created_by == $user->id) {
+                if ($user->authorise('core.edit', 'com_jed') || $table->created_by == $user->id) {
                     // Convert the Table to a clean stdClass.
                     $this->item                       = ArrayHelper::toObject(ArrayHelper::fromObject($table), stdClass::class);
                     $this->item->ticket_messages      = self::getTicketMessages($id);
@@ -203,7 +203,7 @@ class TicketformModel extends FormModel
     {
         $user = Factory::getApplication()->getIdentity();
 
-        if (!$pk || JedHelper::userIDItem($pk, $this->dbtable) || JedHelper::isAdminOrSuperUser())
+        if (!$pk || JedHelper::userIDItem($pk, $this->dbtable) || $user->authorise('core.delete', 'com_jed'))
         {
             if (empty($pk))
             {
@@ -348,16 +348,16 @@ class TicketformModel extends FormModel
             'uploaded_files_location' => (string) ($data['uploaded_files_location'] ?? ''),
             // The queue a report is routed to (the form pre-selects the review or listing
             // specialists). Routing, not a privilege, so it may come from the form - as a number.
-            'allocated_group'         => max(0, (int) ($data['allocated_group'] ?? 0)),
-            'allocated_to'            => 0,
-            'linked_item_type'        => $linkedType,
-            'linked_item_id'          => $linkedId,
-            'ticket_status'           => 0,
-            'internal_notes'          => '',
-            'parent_id'               => -1,
-            'state'                   => 1,
-            'created_by'              => (int) $user->id,
-            'user_ip'                 => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+            'allocated_group'  => max(0, (int) ($data['allocated_group'] ?? 0)),
+            'allocated_to'     => 0,
+            'linked_item_type' => $linkedType,
+            'linked_item_id'   => $linkedId,
+            'ticket_status'    => 0,
+            'internal_notes'   => '',
+            'parent_id'        => -1,
+            'state'            => 1,
+            'created_by'       => (int) $user->id,
+            'user_ip'          => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
         ];
 
         $table = $this->getTable();

@@ -49,7 +49,7 @@ class JedHelper extends ContentHelper
      */
     public static function addConfigToolbar(Toolbar $bar, string $caller=''): void
     {
-        if($caller == '') {
+        if ($caller == '') {
             $bar->linkButton('tickets')->text(Text::_('COM_JED_TITLE_TICKETS'))->url('index.php?option=com_jed&view=tickets')->icon('fa fa-ticket-alt');
         }
 
@@ -713,9 +713,15 @@ class JedHelper extends ContentHelper
     /**
      * Checks whether or not a user is manager or super user
      *
+     * Direct membership of the stock groups 7 and 8 only: a custom JED team group gets nothing
+     * and every Administrator gets everything. Do not use it for authorisation; ask the ACL
+     * (core.edit, core.edit.state, core.delete on com_jed) instead.
+     *
      * @return bool
      *
      * @since 4.0.0
+     *
+     * @deprecated  __DEPLOY_VERSION__ Use the user's authorise() with a com_jed action.
      */
     public static function isAdminOrSuperUser(): bool
     {
