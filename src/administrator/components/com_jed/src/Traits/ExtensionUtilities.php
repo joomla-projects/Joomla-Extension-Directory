@@ -184,6 +184,78 @@ trait ExtensionUtilities
     }
 
     /**
+     * The submitted primary and additional categories, checked against the published com_jed
+     * categories.
+     *
+     * The form's category lists only offer those, but they do not validate what is posted, and
+     * the ids end up in the live category map and in `catid`. A primary category that is not a
+     * published com_jed category is refused; additional ones that are not are dropped.
+     *
+     * @param array $data The validated form data.
+     *
+     * @return array  The data with `catid` and `categories` checked.
+     *
+     * @throws \RuntimeException  When the primary category is not allowed.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function withPublishedCategories(array $data): array
+    {
+        $posted = array_merge([(int) ($data['catid'] ?? 0)], (array) ($data['categories'] ?? []));
+        $ids    = array_values(array_filter(array_map('intval', $posted), static fn (int $id): bool => $id > 0));
+        $db     = $this->getDatabase();
+
+        $allowed = [];
+
+        if ($ids !== []) {
+            $query = $db->getQuery(true)
+                ->select($db->quoteName('id'))
+                ->from($db->quoteName('#__categories'))
+                ->where($db->quoteName('extension') . ' = ' . $db->quote('com_jed'))
+                ->where($db->quoteName('published') . ' = 1')
+                ->whereIn($db->quoteName('id'), $ids);
+
+            $allowed = array_map('intval', $db->setQuery($query)->loadColumn() ?: []);
+        }
+
+        $catid = (int) ($data['catid'] ?? 0);
+
+        if (!\in_array($catid, $allowed, true)) {
+            throw new \RuntimeException(Text::_('COM_JED_EXTENSION_ERROR_CATEGORY_INVALID'), 400);
+        }
+
+        $data['catid']      = $catid;
+        $data['categories'] = self::allowedCategoryIds((array) ($data['categories'] ?? []), $allowed);
+
+        return $data;
+    }
+
+    /**
+     * The posted category ids that are in the allowed list: integers, once each, in posted order.
+     *
+     * @param array           $posted  What the form sent.
+     * @param array<int, int> $allowed The published com_jed category ids.
+     *
+     * @return array<int, int>
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function allowedCategoryIds(array $posted, array $allowed): array
+    {
+        $kept = [];
+
+        foreach ($posted as $id) {
+            $id = (int) $id;
+
+            if ($id > 0 && \in_array($id, $allowed, true) && !\in_array($id, $kept, true)) {
+                $kept[] = $id;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
      * Store the selected categories for an extension into #__jed_extensions_category_map.
      *
      * @param int   $extensionId The extension ID to save the categories for
