@@ -114,4 +114,28 @@ final class TicketformModelRestrictTest extends TestCase
             $this->assertSame(0, $row['linked_item_id'], 'type ' . $staffType);
         }
     }
+
+    public function testTheQueueAndTheUploadFieldsAreNotTakenFromTheForm(): void
+    {
+        $row = $this->rowFor([
+            'ticket_subject'          => 'x',
+            'allocated_group'         => 7,
+            'uploaded_files_preview'  => '<p>injected</p>',
+            'uploaded_files_location' => 'https://example.invalid/file',
+        ]);
+
+        $this->assertSame(0, $row['allocated_group'], 'a plain ticket waits unallocated');
+        $this->assertSame('', $row['uploaded_files_preview']);
+        $this->assertSame('', $row['uploaded_files_location']);
+    }
+
+    public function testReportsAreRoutedToTheirSpecialists(): void
+    {
+        $this->assertSame(4, TicketformModel::queueFor(9, 0), 'Reported Review');
+        $this->assertSame(4, TicketformModel::queueFor(0, 2), 'linked to a review');
+        $this->assertSame(3, TicketformModel::queueFor(10, 0), 'Reported Extension');
+        $this->assertSame(3, TicketformModel::queueFor(0, 1), 'linked to a listing');
+        $this->assertSame(0, TicketformModel::queueFor(2, 1), 'support for an own listing');
+        $this->assertSame(0, TicketformModel::queueFor(4, 0), 'a general ticket');
+    }
 }
