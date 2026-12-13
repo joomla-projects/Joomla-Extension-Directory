@@ -59,6 +59,14 @@ class ReportService
     public const RATE_WINDOW_HOURS  = 24;
 
     /**
+     * How many reports may come from one address inside {@see RATE_WINDOW_HOURS}, whatever the
+     * account. Higher than the per-account limit, because several people can share an address.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ADDRESS_RATE_LIMIT = 10;
+
+    /**
      * @param DatabaseInterface $db      The database driver.
      * @param CaseService       $cases   The case object a report feeds.
      *
@@ -107,6 +115,25 @@ class ReportService
 
         if ($recent >= self::RATE_LIMIT) {
             throw new RuntimeException(Text::sprintf('COM_ABANDONWARE_ERROR_RATE_LIMIT', self::RATE_LIMIT, self::RATE_WINDOW_HOURS));
+        }
+
+        // Per address as well: a second account is cheap, a second address less so.
+        $addressHash = $this->hashAddress((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+
+        if ($addressHash !== null) {
+            $fromAddress = (int) $this->db->setQuery(
+                $this->db->getQuery(true)
+                    ->select('COUNT(*)')
+                    ->from($this->db->quoteName('#__jed_abandonware_reports'))
+                    ->where($this->db->quoteName('reporter_ip_hash') . ' = :hash')
+                    ->where($this->db->quoteName('created') . ' >= :since')
+                    ->bind(':hash', $addressHash)
+                    ->bind(':since', $since)
+            )->loadResult();
+
+            if ($fromAddress >= self::ADDRESS_RATE_LIMIT) {
+                throw new RuntimeException(Text::sprintf('COM_ABANDONWARE_ERROR_RATE_LIMIT_ADDRESS', self::RATE_WINDOW_HOURS));
+            }
         }
     }
 
@@ -203,7 +230,20 @@ class ReportService
 
             $case = $this->cases->raise($extensionId, CaseSource::REPORT, $detail, (int) $user->id);
         } else {
-            $case = $this->cases->raiseUnlisted($tuple, CaseSource::REPORT, $detail, (int) $user->id);
+            // An unlisted extension has no listing id to key on, so the same one is recognised by
+            // its normalised name or URL and the report joins the case already open about it.
+            $open = $this->cases->findOpenUnlistedCase($tuple);
+
+            if ($open !== null) {
+                if ($this->hasReported((int) $user->id, 0, (int) $open->id)) {
+                    throw new RuntimeException(Text::_('COM_ABANDONWARE_ERROR_ALREADY_REPORTED'));
+                }
+
+                $this->cases->addSignal((int) $open->id, CaseSource::REPORT, $detail);
+                $case = $this->cases->load((int) $open->id) ?? $open;
+            } else {
+                $case = $this->cases->raiseUnlisted($tuple, CaseSource::REPORT, $detail, (int) $user->id);
+            }
         }
 
         $now = Factory::getDate()->toSql();
