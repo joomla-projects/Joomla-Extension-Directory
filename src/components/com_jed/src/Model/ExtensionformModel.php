@@ -549,13 +549,18 @@ class ExtensionformModel extends FormModel
         // with the request. #__jed_extensions_history.owner is NOT NULL with no default, so it
         // must be re-populated here from the live row before binding, or the INSERT fails with
         // "Field 'owner' doesn't have a default value".
-        $ownerId = (int) $db->setQuery(
+        $live = $db->setQuery(
             $db->getQuery(true)
-                ->select($db->quoteName('owner'))
+                ->select($db->quoteName(['owner', 'internal_download_url']))
                 ->from($db->quoteName('#__jed_extensions'))
                 ->where($db->quoteName('id') . ' = :eid')
                 ->bind(':eid', $extensionId, ParameterType::INTEGER)
-        )->loadResult();
+        )->loadObject();
+        $ownerId = (int) ($live->owner ?? 0);
+
+        // The JED's own copy of the package is set by the team only, never from this form: the
+        // revision carries the live value, and approve() does not promote it anyway.
+        $data['internal_download_url'] = (string) ($live->internal_download_url ?? '');
 
         // Force a new INSERT rather than an UPDATE of an existing history entry.
         $data['id']              = 0;
