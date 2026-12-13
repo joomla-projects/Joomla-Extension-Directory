@@ -185,6 +185,29 @@ final class PrivacyDeterminations
     ];
 
     /**
+     * com_abandonware's tables, in the same form as {@see self::IN_SCOPE}.
+     *
+     * Kept apart because com_abandonware installs them, not com_jed; the export and removal
+     * services cover them through {@see AbandonwarePrivacyService}.
+     *
+     * @var array<string, array{export: bool, handling: string, reason: string}>
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ABANDONWARE = [
+        '#__jed_abandonware_reports' => [
+            'export'   => true,
+            'handling' => self::ANONYMISE,
+            'reason'   => 'COM_JED_PRIVACY_DETERMINATION_ABANDONWARE_REPORTS',
+        ],
+        '#__jed_abandonware_cases' => [
+            'export'   => false,
+            'handling' => self::ANONYMISE,
+            'reason'   => 'COM_JED_PRIVACY_DETERMINATION_ABANDONWARE_CASES',
+        ],
+    ];
+
+    /**
      * Tables that hold no data about an identifiable person, with the reason each is out of
      * scope. They are listed rather than omitted so that "not covered" and "considered and found
      * to hold nothing" stay distinguishable.
