@@ -21,6 +21,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
+use RuntimeException;
 
 /**
  * Ticket class.
@@ -197,8 +198,16 @@ class TicketformController extends FormController
             $data['linked_item_id']   = (int) ($data['reported_varied_name'] ?? 0);
         }
 
-        // Attempt to save the data.
-        $return = $model->save($data);
+        // Attempt to save the data. A refused privilege (a ban, or no report privilege) is told
+        // to the user with its reason, like the other report forms do.
+        try {
+            $return = $model->save($data);
+        } catch (RuntimeException $e) {
+            $this->setMessage($e->getMessage(), 'warning');
+            $this->setRedirect(Route::_('index.php?option=com_jed&view=tickets', false));
+
+            return;
+        }
 
         // Check for errors.
         if ($return === false) {

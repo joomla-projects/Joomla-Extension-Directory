@@ -18,6 +18,8 @@ defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Exception;
+use Jed\Component\Jed\Administrator\Access\JedAccessHelper;
+use Jed\Component\Jed\Administrator\Access\Privilege;
 use Jed\Component\Jed\Administrator\Enum\TicketType;
 use Jed\Component\Jed\Site\Helper\JedHelper;
 use Jed\Component\Jed\Site\Helper\TicketHelper;
@@ -338,6 +340,12 @@ class TicketformModel extends FormModel
         // VEL advisory or an abandonware case and read its master data on their own ticket page.
         [$linkedType, $linkedId] = $this->resolveLinkedItem($data);
 
+        // A report about a listing or a review needs the report privilege (P1-05), the same as
+        // the abandonware and VEL report forms: a ban or a withdrawn privilege stops it here.
+        if (self::isReport((int) ($data['ticket_category_type'] ?? 0), $linkedType)) {
+            JedAccessHelper::assertMay((int) $user->id, Privilege::REPORT);
+        }
+
         $row = [
             'id'                      => 0,
             'ticket_origin'           => 0,
@@ -348,16 +356,16 @@ class TicketformModel extends FormModel
             'uploaded_files_location' => (string) ($data['uploaded_files_location'] ?? ''),
             // The queue a report is routed to (the form pre-selects the review or listing
             // specialists). Routing, not a privilege, so it may come from the form - as a number.
-            'allocated_group'         => max(0, (int) ($data['allocated_group'] ?? 0)),
-            'allocated_to'            => 0,
-            'linked_item_type'        => $linkedType,
-            'linked_item_id'          => $linkedId,
-            'ticket_status'           => 0,
-            'internal_notes'          => '',
-            'parent_id'               => -1,
-            'state'                   => 1,
-            'created_by'              => (int) $user->id,
-            'user_ip'                 => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+            'allocated_group'  => max(0, (int) ($data['allocated_group'] ?? 0)),
+            'allocated_to'     => 0,
+            'linked_item_type' => $linkedType,
+            'linked_item_id'   => $linkedId,
+            'ticket_status'    => 0,
+            'internal_notes'   => '',
+            'parent_id'        => -1,
+            'state'            => 1,
+            'created_by'       => (int) $user->id,
+            'user_ip'          => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
         ];
 
         $table = $this->getTable();
@@ -386,6 +394,33 @@ class TicketformModel extends FormModel
         }
 
         return $table->id;
+    }
+
+    /**
+     * Whether a ticket from the public form is a report about a listing or a review.
+     *
+     * The "Reported Review" and "Reported Extension" categories, and any ticket attached to a
+     * review or to a listing - except "My Extension" (category 2), where the submitter asks for
+     * support with a listing of their own.
+     *
+     * @param int $categoryType The ticket category.
+     * @param int $linkedType   The linked item type as resolved by resolveLinkedItem().
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function isReport(int $categoryType, int $linkedType): bool
+    {
+        if (\in_array($categoryType, [9, 10, 14], true)) {
+            return true;
+        }
+
+        if ($linkedType === TicketType::Review->value) {
+            return true;
+        }
+
+        return $linkedType === TicketType::Extension->value && $categoryType !== 2;
     }
 
     /**
