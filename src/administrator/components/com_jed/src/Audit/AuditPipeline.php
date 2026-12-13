@@ -38,11 +38,12 @@ use Throwable;
 class AuditPipeline
 {
     /**
-     * Largest extension zip the pipeline will download (50 MB).
+     * Largest extension zip the pipeline will audit (50 MB). One byte more is fetched, so a larger
+     * package is refused instead of being audited as its first 50 MB.
      *
      * @since 4.0.0
      */
-    private const MAX_ZIP_BYTES = 52428800;
+    public const MAX_ZIP_BYTES = 52428800;
 
     private readonly SafeHttpFetcher $fetcher;
 
@@ -66,7 +67,7 @@ class AuditPipeline
         private readonly int $dockerTimeoutSeconds = 900,
         ?SafeHttpFetcher $fetcher = null
     ) {
-        $this->fetcher = $fetcher ?? new SafeHttpFetcher(self::MAX_ZIP_BYTES, 60);
+        $this->fetcher = $fetcher ?? new SafeHttpFetcher(self::MAX_ZIP_BYTES + 1, 60);
     }
 
     /**
@@ -111,6 +112,10 @@ class AuditPipeline
             $sourceFiles  = $this->collectSourceFiles($outputDir . '/src');
             $claudeResult = $this->claudeAuditor->audit((string) $extension->name, (string) $version, $sourceFiles, $phpstanReportText);
 
+            // The AI review reads the developer's own code, so it can be steered by it: it is
+            // advice for the team, never a verdict, and the report says so at the top.
+            $claudeReport = $this->text('COM_JED_AUDIT_CLAUDE_ADVISORY') . "\n\n" . $claudeResult->reportMarkdown;
+
             $reportDir = rtrim($this->reportsRoot, '/\\') . '/' . $job->id;
             Folder::create($reportDir);
             $this->denyWebAccess(rtrim($this->reportsRoot, '/\\'));
@@ -119,9 +124,9 @@ class AuditPipeline
             file_put_contents($phpstanReportPath, $phpstanReportText);
 
             $claudeReportPath = $reportDir . '/claude-security-report.md';
-            file_put_contents($claudeReportPath, $claudeResult->reportMarkdown);
+            file_put_contents($claudeReportPath, $claudeReport);
 
-            $this->sendReportEmail($extension, (string) $version, $phpstanReportText, $claudeResult->reportMarkdown);
+            $this->sendReportEmail($extension, (string) $version, $phpstanReportText, $claudeReport);
 
             return [
                 'phpstan_report_path' => $phpstanReportPath,
@@ -201,13 +206,34 @@ class AuditPipeline
         }
 
         if (!$result->isOk()) {
-            $language = Factory::getApplication()->getLanguage();
-            $language->load('com_jed', JPATH_ADMINISTRATOR . '/components/com_jed');
+            throw new RuntimeException(\sprintf($this->text('COM_JED_AUDIT_DOWNLOAD_FAILED'), $result->status));
+        }
 
-            throw new RuntimeException(\sprintf($language->_('COM_JED_AUDIT_DOWNLOAD_FAILED'), $result->status));
+        // The fetcher stops one byte past the cap: a body that long is a larger package, which is
+        // refused rather than audited as its first part.
+        if (\strlen($result->body) > self::MAX_ZIP_BYTES) {
+            throw new RuntimeException(\sprintf($this->text('COM_JED_AUDIT_PACKAGE_TOO_LARGE'), (int) (self::MAX_ZIP_BYTES / 1048576)));
         }
 
         file_put_contents($destination, $result->body);
+    }
+
+    /**
+     * A component string, not yet formatted. The audit runs from the queue worker, outside
+     * the administrator, so the component's strings are loaded here first.
+     *
+     * @param string $key The language key.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function text(string $key): string
+    {
+        $language = Factory::getApplication()->getLanguage();
+        $language->load('com_jed', JPATH_ADMINISTRATOR . '/components/com_jed');
+
+        return $language->_($key);
     }
 
     /**
