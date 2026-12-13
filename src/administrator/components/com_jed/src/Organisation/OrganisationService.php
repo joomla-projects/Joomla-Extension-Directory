@@ -42,8 +42,10 @@ use Throwable;
  * that user may do it - from the database, never from the request - so a controller that forgets
  * a check cannot open a hole.
  *
- * "Staff" below means a user with `core.edit` on com_jed: the JED team, acting from the backend.
- * Staff pass every role check and may add members without an invitation; they do not pass the
+ * "Staff" below means a user with STAFF_ACTION (`jed.transfer.force`) on com_jed: the JED team.
+ * Not `core.edit`: staff may add themselves to any organisation and make themselves its primary
+ * contact, which moves every listing it owns - the power of a forced transfer, so it takes the
+ * same permission. Staff pass every role check and may add members without an invitation; they do not pass the
  * structural rules (the primary contact is an active administrator, an organisation with listings
  * keeps an administrator), which protect the data rather than anybody's privileges.
  *
@@ -57,6 +59,13 @@ class OrganisationService
      * @since 4.1.0
      */
     public const MAX_OPEN_REQUESTS = 3;
+
+    /**
+     * The action on com_jed that makes a user staff for organisations.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const STAFF_ACTION = 'jed.transfer.force';
 
     /**
      * @param DatabaseInterface $db The database driver.
@@ -1248,7 +1257,7 @@ class OrganisationService
     }
 
     /**
-     * Whether the user is JED staff (core.edit on com_jed).
+     * Whether the user is JED staff for organisations (STAFF_ACTION on com_jed).
      *
      * @param int $userId The user.
      *
@@ -1263,7 +1272,7 @@ class OrganisationService
         }
 
         try {
-            return (bool) $this->user($userId)->authorise('core.edit', 'com_jed');
+            return (bool) $this->user($userId)->authorise(self::STAFF_ACTION, 'com_jed');
         } catch (Throwable) {
             return false;
         }
