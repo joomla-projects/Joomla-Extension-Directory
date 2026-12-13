@@ -36,6 +36,49 @@ class DockerRunner
     public const WORK_SIZE = '1500m';
 
     /**
+     * The container engines the audit may run, by file name.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ALLOWED_BINARIES = ['docker', 'podman'];
+
+    /**
+     * The binary to run for a configured value: "docker", "podman", or the absolute path of an
+     * existing executable file called docker or podman. Anything else falls back to "docker"
+     * (looked up on the PATH), so the option cannot be used to run an arbitrary program.
+     *
+     * @param string $configured The `docker_binary_path` option.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function resolveBinary(string $configured): string
+    {
+        $configured = trim($configured);
+
+        if (\in_array($configured, self::ALLOWED_BINARIES, true)) {
+            return $configured;
+        }
+
+        $normalised = str_replace('\\', '/', $configured);
+        $isAbsolute = str_starts_with($normalised, '/') || preg_match('#^[A-Za-z]:/#', $normalised) === 1;
+        $name       = preg_replace('/\.exe$/', '', strtolower(basename($normalised)));
+
+        if (
+            $isAbsolute
+            && !\in_array('..', explode('/', $normalised), true)
+            && \in_array($name, self::ALLOWED_BINARIES, true)
+            && is_file($configured)
+            && is_executable($configured)
+        ) {
+            return $configured;
+        }
+
+        return 'docker';
+    }
+
+    /**
      * @param ProcessRunner $processRunner  Runs the `docker` CLI.
      * @param string        $dockerBinary   Path to the docker binary.
      * @param string        $image          The audit image tag.
