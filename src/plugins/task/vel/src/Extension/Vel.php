@@ -18,6 +18,8 @@ use Jed\Component\Vel\Administrator\Feed\FeedRunner;
 use Jed\Component\Vel\Administrator\Mail\ImapFetcher;
 use Jed\Component\Vel\Administrator\Service\ReportService;
 use Jed\Component\Vel\Administrator\Service\VelService;
+use Jed\Component\Vel\Administrator\Task\Portion;
+use Jed\Component\Vel\Administrator\Task\RunBudget;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
@@ -39,6 +41,12 @@ use Throwable;
  *  - `vel.mailfetch`    poll the team mailbox over IMAP
  *  - `vel.housekeeping` purge unverified reports, publish on embargo (if allowed), reconcile
  *                       the abandonware status, drop stale caches
+ *
+ * Every routine works in portions (see {@see RunBudget}): a time budget per run, a capped batch
+ * where there is one, and Status::WILL_RESUME when work is left, so a run started inside a web
+ * request (lazy scheduler, Run Test, web cron) stays within the server's limits and the next tick
+ * goes on where it stopped. The feeds keep their place in their run row
+ * (`#__vel_feed_runs.progress`); housekeeping keeps its resume point in the task's own parameters.
  *
  * @since 4.0.0
  */
@@ -80,6 +88,28 @@ final class Vel extends CMSPlugin implements SubscriberInterface
      * @since 4.0.0
      */
     protected $autoloadLanguage = true;
+
+    /**
+     * Largest number of messages per vel.mailfetch run, whatever the task parameters say.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private const MAX_MAIL_BATCH = 100;
+
+    /**
+     * The housekeeping phases, in the order they run.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private const HOUSEKEEPING_PHASES = ['purge', 'embargo', 'reconcile'];
+
+    /**
+     * The task parameter that holds where housekeeping goes on: `{phase, after}`. Not a form
+     * field; saving the task form drops it, which only means the next run starts from the top.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private const RESUME_KEY = 'vel_resume';
 
     /**
      * @param array             $config An optional associative array of configuration settings.
@@ -140,8 +170,8 @@ final class Vel extends CMSPlugin implements SubscriberInterface
      */
     private function feed(FeedSource $source, ExecuteTaskEvent $event): int
     {
-        $params = $event->getArgument('params');
-        $budget = max(30, (int) ($params->budget_seconds ?? 240));
+        $routine = 'vel.feed_' . $source->value;
+        $budget  = RunBudget::fromParams($event->getArgument('params'));
 
         if (!ComponentHelper::isEnabled('com_vel')) {
             $this->logTask(Text::_('PLG_TASK_VEL_LOG_COMPONENT_DISABLED'), 'warning');
@@ -152,24 +182,55 @@ final class Vel extends CMSPlugin implements SubscriberInterface
         try {
             $this->bootComponent();
 
-            $run = (new FeedRunner($this->db, new VelService($this->db)))->run($source, $budget);
+            // The browser's request timeout: one request in flight when the budget runs out must
+            // not keep the run going for long.
+            $runner  = new FeedRunner($this->db, new VelService($this->db), FeedRunner::STEP_HTTP_TIMEOUT);
+            $portion = $runner->runPortion($source, $budget->remainingSeconds());
         } catch (Throwable $e) {
-            $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_ROUTINE_FAILED', 'vel.feed_' . $source->value, $e->getMessage()), 'error');
+            $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_ROUTINE_FAILED', $routine, $e->getMessage()), 'error');
 
             return TaskStatus::KNOCKOUT;
         }
 
+        $run    = $portion['run'];
+        $report = $portion['report'];
+
+        if ((string) $run->status === 'running') {
+            if ($report['busy']) {
+                $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_FEED_BUSY', $routine));
+            } else {
+                $this->logTask(Text::sprintf(
+                    'PLG_TASK_VEL_LOG_FEED_PROGRESS',
+                    $routine,
+                    (string) $report['activity'],
+                    (int) $run->items_seen,
+                    (int) $run->items_new,
+                    (int) $run->items_updated
+                ));
+            }
+
+            return TaskStatus::WILL_RESUME;
+        }
+
+        $failed = (string) $run->status === 'failed';
+
         $this->logTask(Text::sprintf(
             'PLG_TASK_VEL_LOG_FEED_RESULT',
-            'vel.feed_' . $source->value,
+            $routine,
             Text::_('COM_VEL_FEED_RUN_STATUS_' . strtoupper((string) $run->status)),
             (int) $run->items_seen,
             (int) $run->items_new,
             (int) $run->items_updated,
             (string) $run->message
-        ), (string) $run->status === 'failed' ? 'error' : 'info');
+        ), $failed ? 'error' : 'info');
 
-        return (string) $run->status === 'failed' ? TaskStatus::KNOCKOUT : TaskStatus::OK;
+        if ($failed) {
+            return TaskStatus::KNOCKOUT;
+        }
+
+        $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_ALL_DONE', $routine));
+
+        return TaskStatus::OK;
     }
 
     /**
@@ -182,7 +243,8 @@ final class Vel extends CMSPlugin implements SubscriberInterface
     protected function mailFetch(ExecuteTaskEvent $event): int
     {
         $params = $event->getArgument('params');
-        $limit  = max(1, (int) ($params->batch_size ?? 50));
+        $limit  = RunBudget::batch($params->batch_size ?? null, 25, self::MAX_MAIL_BATCH);
+        $budget = RunBudget::fromParams($params);
 
         if ((string) ComponentHelper::getParams('com_vel')->get('inbound_mode', 'off') !== 'imap') {
             $this->logTask(Text::_('PLG_TASK_VEL_LOG_MAILFETCH_NOT_IMAP'));
@@ -193,7 +255,7 @@ final class Vel extends CMSPlugin implements SubscriberInterface
         try {
             $this->bootComponent();
 
-            $stats = (new ImapFetcher($this->db))->run($limit);
+            $stats = (new ImapFetcher($this->db))->run($limit, $budget->timeUp());
         } catch (Throwable $e) {
             $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_ROUTINE_FAILED', 'vel.mailfetch', $e->getMessage()), 'error');
 
@@ -209,6 +271,16 @@ final class Vel extends CMSPlugin implements SubscriberInterface
             $stats['skipped']
         ));
 
+        if (ImapFetcher::workLeft($stats, $limit)) {
+            $this->logTask(Text::_('PLG_TASK_VEL_LOG_MAILFETCH_WILL_RESUME'));
+
+            return TaskStatus::WILL_RESUME;
+        }
+
+        if ($stats['failed'] === 0) {
+            $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_ALL_DONE', 'vel.mailfetch'));
+        }
+
         return TaskStatus::OK;
     }
 
@@ -221,44 +293,79 @@ final class Vel extends CMSPlugin implements SubscriberInterface
      */
     protected function housekeeping(ExecuteTaskEvent $event): int
     {
+        $params = $event->getArgument('params');
+        $budget = RunBudget::fromParams($params);
+        $stored = $params->{self::RESUME_KEY} ?? null;
+        $point  = Portion::resumePoint($stored, self::HOUSEKEEPING_PHASES);
+        $counts = array_fill_keys(self::HOUSEKEEPING_PHASES, 0);
+
         try {
             $this->bootComponent();
 
             $service = new VelService($this->db);
-            $purged  = (new ReportService($this->db))->purgeUnverified();
-            $auto    = $this->publishOnEmbargo($service);
-            $synced  = $this->reconcileAbandonware($service);
+            $reports = new ReportService($this->db);
+            $phases  = \array_slice(self::HOUSEKEEPING_PHASES, (int) array_search($point['phase'], self::HOUSEKEEPING_PHASES, true));
+
+            $purge   = static function (int $id) use ($reports): bool {
+                $reports->delete($id);
+
+                return true;
+            };
+
+            foreach ($phases as $phase) {
+                [$ids, $handle] = match ($phase) {
+                    'purge'     => [$reports->unverifiedToPurge(), $purge],
+                    'embargo'   => [$this->embargoDue($service), fn (int $id): bool => $this->publishOnEmbargo($service, $id)],
+                    'reconcile' => [$this->abandonwareLinked(), fn (int $id): bool => $this->reconcileAbandonware($service, $id)],
+                };
+
+                $result         = Portion::walk($ids, $phase === $point['phase'] ? $point['after'] : 0, $budget, $handle);
+                $counts[$phase] = $result['counted'];
+
+                if (!$result['finished']) {
+                    $this->saveResumePoint($event, ['phase' => $phase, 'after' => $result['last']]);
+                    $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_HOUSEKEEPING_RESULT', $counts['purge'], $counts['embargo'], $counts['reconcile']));
+                    $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_HOUSEKEEPING_WILL_RESUME', Text::_('PLG_TASK_VEL_HOUSEKEEPING_PHASE_' . strtoupper($phase)), $result['last']));
+
+                    return TaskStatus::WILL_RESUME;
+                }
+            }
+
+            if ($stored !== null) {
+                $this->saveResumePoint($event, null);
+            }
         } catch (Throwable $e) {
             $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_ROUTINE_FAILED', 'vel.housekeeping', $e->getMessage()), 'error');
 
             return TaskStatus::KNOCKOUT;
         }
 
-        $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_HOUSEKEEPING_RESULT', $purged, $auto, $synced));
+        $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_HOUSEKEEPING_RESULT', $counts['purge'], $counts['embargo'], $counts['reconcile']));
+        $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_ALL_DONE', 'vel.housekeeping'));
 
         return TaskStatus::OK;
     }
 
     /**
-     * Publish advisories in Ready whose disclosure date has passed - only when the option says
-     * so, which by default it does not.
+     * Advisories in Ready whose disclosure date has passed - only when the option says they are
+     * published automatically, which by default it does not.
      *
      * @param VelService $service The service.
      *
-     * @return int  How many.
+     * @return int[]  Advisory ids.
      *
-     * @since 4.0.0
+     * @since __DEPLOY_VERSION__
      */
-    private function publishOnEmbargo(VelService $service): int
+    private function embargoDue(VelService $service): array
     {
         if ((int) $service->option('auto_publish_on_embargo', 0) !== 1) {
-            return 0;
+            return [];
         }
 
         $ready = AdvisoryState::READY->value;
         $now   = Factory::getDate()->toSql();
 
-        $ids = $this->db->setQuery(
+        return array_map('intval', $this->db->setQuery(
             $this->db->getQuery(true)
                 ->select($this->db->quoteName('id'))
                 ->from($this->db->quoteName('#__vel_advisories'))
@@ -267,53 +374,115 @@ final class Vel extends CMSPlugin implements SubscriberInterface
                 ->where($this->db->quoteName('date_public') . ' <= :now')
                 ->bind(':ready', $ready)
                 ->bind(':now', $now)
-        )->loadColumn() ?: [];
-
-        $done = 0;
-
-        foreach ($ids as $id) {
-            try {
-                $service->transition((int) $id, AdvisoryState::PUBLISHED, 0);
-                $done++;
-            } catch (Throwable $e) {
-                $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_EMBARGO_NOT_PUBLISHED', (int) $id, $e->getMessage()), 'warning');
-            }
-        }
-
-        return $done;
+                ->order($this->db->quoteName('id') . ' ASC')
+        )->loadColumn() ?: []);
     }
 
     /**
-     * Advisories linked to an abandonware case follow the case (VEL2-PRD §6.9.4).
+     * Publish one advisory whose disclosure date has passed.
      *
      * @param VelService $service The service.
+     * @param int        $id      The advisory.
      *
-     * @return int  How many statuses changed.
+     * @return bool  Whether it was published.
      *
      * @since 4.0.0
      */
-    private function reconcileAbandonware(VelService $service): int
+    private function publishOnEmbargo(VelService $service, int $id): bool
     {
-        $ids = $this->db->setQuery(
+        try {
+            $service->transition($id, AdvisoryState::PUBLISHED, 0);
+
+            return true;
+        } catch (Throwable $e) {
+            $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_EMBARGO_NOT_PUBLISHED', $id, $e->getMessage()), 'warning');
+
+            return false;
+        }
+    }
+
+    /**
+     * Advisories linked to an abandonware case whose status is not set by hand.
+     *
+     * @return int[]  Advisory ids.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function abandonwareLinked(): array
+    {
+        return array_map('intval', $this->db->setQuery(
             $this->db->getQuery(true)
                 ->select($this->db->quoteName('id'))
                 ->from($this->db->quoteName('#__vel_advisories'))
                 ->where($this->db->quoteName('abandonware_case_id') . ' IS NOT NULL')
                 ->where($this->db->quoteName('status_override') . ' = 0')
-        )->loadColumn() ?: [];
+                ->order($this->db->quoteName('id') . ' ASC')
+        )->loadColumn() ?: []);
+    }
 
-        $changed = 0;
+    /**
+     * An advisory linked to an abandonware case follows the case (VEL2-PRD §6.9.4).
+     *
+     * @param VelService $service The service.
+     * @param int        $id      The advisory.
+     *
+     * @return bool  Whether its status changed.
+     *
+     * @since 4.0.0
+     */
+    private function reconcileAbandonware(VelService $service, int $id): bool
+    {
+        $before = (string) ($service->load($id)?->status ?? '');
 
-        foreach ($ids as $id) {
-            $before = (string) ($service->load((int) $id)?->status ?? '');
-            $after  = $service->refreshStatus((int) $id, 0)->value;
+        return $before !== $service->refreshStatus($id, 0)->value;
+    }
 
-            if ($before !== $after) {
-                $changed++;
-            }
+    /**
+     * Keep (or, with null, clear) where housekeeping goes on, in the task's own parameters. Only
+     * that key is written; the scheduler does not write the parameters back after a run.
+     *
+     * @param ExecuteTaskEvent                    $event The event.
+     * @param array{phase: string, after: int}|null $point The resume point.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function saveResumePoint(ExecuteTaskEvent $event, ?array $point): void
+    {
+        $taskId = $event->getTaskId();
+
+        if ($taskId <= 0) {
+            return;
         }
 
-        return $changed;
+        $raw    = $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->select($this->db->quoteName('params'))
+                ->from($this->db->quoteName('#__scheduler_tasks'))
+                ->where($this->db->quoteName('id') . ' = :id')
+                ->bind(':id', $taskId, ParameterType::INTEGER)
+        )->loadResult();
+        $params = json_decode((string) $raw, true);
+        $params = \is_array($params) ? $params : [];
+
+        if ($point === null) {
+            unset($params[self::RESUME_KEY]);
+        } else {
+            $params[self::RESUME_KEY] = $point;
+        }
+
+        // An object, so parameters that were empty are stored as {} as Joomla writes them.
+        $json = json_encode((object) $params, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->update($this->db->quoteName('#__scheduler_tasks'))
+                ->set($this->db->quoteName('params') . ' = :params')
+                ->where($this->db->quoteName('id') . ' = :id')
+                ->bind(':params', $json)
+                ->bind(':id', $taskId, ParameterType::INTEGER)
+        )->execute();
     }
 
     /**
