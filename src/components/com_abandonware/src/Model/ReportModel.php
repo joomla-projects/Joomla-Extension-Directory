@@ -18,6 +18,7 @@ namespace Jed\Component\Abandonware\Site\Model;
 
 use Jed\Component\Abandonware\Administrator\Service\CaseService;
 use Jed\Component\Abandonware\Administrator\Service\ReportService;
+use Jed\Component\Jed\Site\Helper\JedHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\MVC\Model\FormModel;
@@ -64,13 +65,15 @@ class ReportModel extends FormModel
         $extensionId = (int) $app->getInput()->getInt('extension_id', (int) ($data['extension_id'] ?? 0));
 
         if ($extensionId > 0 && empty($data['extension_name'])) {
+            // Only a listing the visitor may see: otherwise the pre-fill reveals the name and
+            // version of pending, unpublished or blocked listings.
             $db      = $this->getDatabase();
             $listing = $db->setQuery(
                 $db->getQuery(true)
-                    ->select($db->quoteName(['id', 'name', 'extension_version']))
-                    ->from($db->quoteName('#__jed_extensions'))
-                    ->where($db->quoteName('id') . ' = :id')
-                    ->where($db->quoteName('deleted') . ' = 0')
+                    ->select($db->quoteName(['a.id', 'a.name', 'a.extension_version']))
+                    ->from($db->quoteName('#__jed_extensions', 'a'))
+                    ->where($db->quoteName('a.id') . ' = :id')
+                    ->where(JedHelper::getExtensionVisibilityCondition($db, 'a'))
                     ->bind(':id', $extensionId, ParameterType::INTEGER)
             )->loadAssoc();
 
