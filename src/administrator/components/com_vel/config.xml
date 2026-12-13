@@ -221,6 +221,10 @@
         <field name="imap_folder" type="text" default="INBOX" filter="string" label="COM_VEL_CONFIG_IMAP_FOLDER_LABEL" showon="inbound_mode:imap"/>
         <field name="imap_processed_folder" type="text" default="Processed" filter="string" label="COM_VEL_CONFIG_IMAP_PROCESSED_FOLDER_LABEL" description="COM_VEL_CONFIG_IMAP_PROCESSED_FOLDER_DESC" showon="inbound_mode:imap"/>
         <field name="webhook_secret" type="password" default="" filter="raw" label="COM_VEL_CONFIG_WEBHOOK_SECRET_LABEL" description="COM_VEL_CONFIG_WEBHOOK_SECRET_DESC" showon="inbound_mode:webhook"/>
+        <field name="webhook_accept_legacy" type="radio" layout="joomla.form.field.radio.switcher" default="0" filter="integer" label="COM_VEL_CONFIG_WEBHOOK_ACCEPT_LEGACY_LABEL" description="COM_VEL_CONFIG_WEBHOOK_ACCEPT_LEGACY_DESC" showon="inbound_mode:webhook">
+            <option value="0">JNO</option>
+            <option value="1">JYES</option>
+        </field>
         <field name="inbound_daily_cap" type="number" default="20" min="1" max="1000" filter="integer" label="COM_VEL_CONFIG_INBOUND_DAILY_CAP_LABEL" description="COM_VEL_CONFIG_INBOUND_DAILY_CAP_DESC" showon="inbound_mode!:off"/>
     </fieldset>
 

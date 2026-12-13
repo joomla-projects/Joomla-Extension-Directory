@@ -355,6 +355,14 @@ class AdvisoryController extends FormController
 
         $decoded = json_decode((string) $json);
 
+        // Credits taken from reports name the reporter; reporter identities need vel.communicate.
+        if (\is_object($decoded) && isset($decoded->credits) && \is_array($decoded->credits) && !$this->app->getIdentity()->authorise('vel.communicate', 'com_vel')) {
+            $decoded->credits = array_values(array_filter(
+                $decoded->credits,
+                static fn ($credit): bool => !\is_object($credit) || (int) ($credit->report_id ?? 0) <= 0
+            ));
+        }
+
         $this->app->setHeader('Content-Type', 'application/json; charset=utf-8', true);
         $this->app->setHeader('Content-Disposition', 'inline; filename="VEL-' . \sprintf('%04d', $id) . '-r' . $revision . '.json"', true);
         $this->app->sendHeaders();
