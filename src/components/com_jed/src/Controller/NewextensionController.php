@@ -14,12 +14,14 @@ namespace Jed\Component\Jed\Site\Controller;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Exception;
+use Jed\Component\Jed\Administrator\Access\JedAccessHelper;
 use Jed\Component\Jed\Site\Helper\JedHelper;
 use Jed\Component\Jed\Site\Model\NewextensionModel;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
+use RuntimeException;
 
 /**
  * Controller for the "create a new extension" wizard.
@@ -142,6 +144,17 @@ class NewextensionController extends FormController
             return;
         }
 
+        // The same per-user gate as the final save (NewextensionModel::save()), checked before
+        // any package is read: a banned user, or one without the create_listing privilege, gets
+        // the reason now instead of after the detection work.
+        try {
+            JedAccessHelper::assertMayCreateListing((int) Factory::getApplication()->getIdentity()->id);
+        } catch (RuntimeException $e) {
+            $this->sendJson(['success' => false, 'message' => $e->getMessage()]);
+
+            return;
+        }
+
         /** @var NewextensionModel $model */
         $model = $this->getModel('Newextension');
 
@@ -169,6 +182,17 @@ class NewextensionController extends FormController
 
         if (!JedHelper::isLoggedIn()) {
             $this->sendJson(['success' => false, 'message' => Text::_('COM_JED_EXTENSION_NO_ACCESS_LABEL')]);
+
+            return;
+        }
+
+        // The same per-user gate as the final save (NewextensionModel::save()), checked before
+        // any package is read: a banned user, or one without the create_listing privilege, gets
+        // the reason now instead of after the detection work.
+        try {
+            JedAccessHelper::assertMayCreateListing((int) Factory::getApplication()->getIdentity()->id);
+        } catch (RuntimeException $e) {
+            $this->sendJson(['success' => false, 'message' => $e->getMessage()]);
 
             return;
         }
