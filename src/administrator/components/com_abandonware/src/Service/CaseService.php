@@ -133,6 +133,110 @@ class CaseService
     }
 
     /**
+     * The open case about the same unlisted extension, if there is one.
+     *
+     * Unlisted cases have no `extension_id`, so the unique key that keeps one open case per listing
+     * does not apply to them. Without this, every report about the same unlisted extension opened
+     * another case and another ticket.
+     *
+     * @param array<string, string> $tuple name, version, url, developer_name.
+     *
+     * @return object|null
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function findOpenUnlistedCase(array $tuple): ?object
+    {
+        if (self::normaliseName((string) ($tuple['name'] ?? '')) === '' && self::normaliseUrl((string) ($tuple['url'] ?? '')) === '') {
+            return null;
+        }
+
+        $open = array_map(static fn (CaseStatus $status): string => $status->value, CaseStatus::open());
+
+        $candidates = $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->select($this->db->quoteName(['id', 'extension_name', 'extension_url']))
+                ->from($this->db->quoteName('#__jed_abandonware_cases'))
+                ->where($this->db->quoteName('extension_id') . ' IS NULL')
+                ->whereIn($this->db->quoteName('status'), $open, ParameterType::STRING)
+                ->order($this->db->quoteName('id') . ' ASC')
+        )->loadObjectList() ?: [];
+
+        foreach ($candidates as $candidate) {
+            $same = self::sameUnlistedSubject(
+                ['name' => (string) $candidate->extension_name, 'url' => (string) $candidate->extension_url],
+                $tuple
+            );
+
+            if ($same) {
+                return $this->load((int) $candidate->id);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether two descriptions of an unlisted extension are about the same thing.
+     *
+     * When both give a URL, the URLs decide; otherwise the names do. Both are compared normalised.
+     *
+     * @param array<string, string> $a name and url.
+     * @param array<string, string> $b name and url.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function sameUnlistedSubject(array $a, array $b): bool
+    {
+        $urlA = self::normaliseUrl((string) ($a['url'] ?? ''));
+        $urlB = self::normaliseUrl((string) ($b['url'] ?? ''));
+
+        if ($urlA !== '' && $urlB !== '') {
+            return $urlA === $urlB;
+        }
+
+        $nameA = self::normaliseName((string) ($a['name'] ?? ''));
+
+        return $nameA !== '' && $nameA === self::normaliseName((string) ($b['name'] ?? ''));
+    }
+
+    /**
+     * An extension name reduced for comparison: lower case, single spaces, no surrounding space.
+     *
+     * @param string $name The name.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function normaliseName(string $name): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', mb_strtolower($name)));
+    }
+
+    /**
+     * A URL reduced for comparison: no scheme, no `www.`, no query or fragment, no trailing slash,
+     * lower case.
+     *
+     * @param string $url The URL.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function normaliseUrl(string $url): string
+    {
+        $url = mb_strtolower(trim($url));
+        $url = (string) preg_replace('#^[a-z][a-z0-9+.\-]*://#', '', $url);
+        $url = (string) preg_replace('#^www\.#', '', $url);
+        $url = (string) preg_replace('/[?#].*$/s', '', $url);
+
+        return rtrim($url, '/');
+    }
+
+    /**
      * @param int $caseId The case.
      *
      * @return object|null
