@@ -238,6 +238,17 @@ class AdvisoryController extends FormController
             return;
         }
 
+        // On a published or retired advisory the status is public: the site, the feeds, the
+        // check API and the dataset change with it, so it is the publisher's call.
+        $advisory = $this->service()->repository()->find($id);
+        $state    = AdvisoryState::tryFrom((string) ($advisory->state ?? '')) ?? AdvisoryState::DRAFT;
+
+        if (!$this->app->getIdentity()->authorise($state->statusChangeAction(), 'com_vel')) {
+            $this->fail($id, Text::_('COM_VEL_ERROR_EDIT_PUBLIC_NEEDS_PUBLISH'));
+
+            return;
+        }
+
         $status   = AdvisoryStatus::tryFrom((string) $this->input->getCmd('status', ''));
         $override = (bool) $this->input->getInt('status_override', 0);
 
