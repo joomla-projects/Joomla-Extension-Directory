@@ -80,6 +80,11 @@ p:last-child {
   color: #525252;
 }
 
+.card__signals {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
 /* Description */
 .card__description {
   position: relative;
@@ -153,10 +158,20 @@ p:last-child {
    ========================================================================== */
 .compatibility-wrapper {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
   color: #525252;
+}
+
+.compatibility-wrapper .joomla-version-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  white-space: nowrap;
 }
 
 [class^=compatible-with]:not(:first-child) {
