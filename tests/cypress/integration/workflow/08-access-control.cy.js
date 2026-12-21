@@ -85,6 +85,45 @@ describe('Workflow part 8: access control', { testIsolation: false }, () => {
     cy.doFrontendLogout()
   })
 
+  it('keeps ticket filters usable and aligned on desktop and mobile', () => {
+    cy.doFrontendLogin(userA.username, password, false)
+    cy.viewport(1200, 900)
+    cy.visit('index.php?option=com_jed&view=tickets')
+
+    cy.get('.js-stools-container-filters').should('not.be.visible')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('.js-stools-container-filters').should('be.visible')
+    cy.get('#filter_ticket_status, #filter_ticket_category_type').should('have.length', 2).then(($fields) => {
+      const [status, type] = [...$fields].map((field) => field.getBoundingClientRect())
+      expect(status.top, 'desktop filter alignment').to.be.closeTo(type.top, 1)
+      expect(status.right, 'desktop filters are separated').to.be.at.most(type.left)
+    })
+
+    cy.viewport(320, 800)
+    cy.get('#filter_ticket_status, #filter_ticket_category_type').each(($field) => {
+      const rect = $field[0].getBoundingClientRect()
+      expect(rect.left, 'filter starts inside viewport').to.be.at.least(0)
+      expect(rect.right, 'filter ends inside viewport').to.be.at.most(321)
+    })
+
+    cy.get('#filter_ticket_status').select('3')
+    cy.get('#filter_ticket_status').should('have.value', '3')
+    cy.get('#ticketList tbody').should('not.contain.text', 'Ticket from A')
+    cy.get('.js-stools-btn-clear').click()
+    cy.get('#ticketList tbody').should('contain.text', 'Ticket from A')
+
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('#filter_ticket_category_type option').then(($options) => {
+      const option = [...$options].find((item) => Number(item.value) > 0)
+      expect(option, 'available ticket type').to.exist
+      cy.get('#filter_ticket_category_type').select(option.value)
+      cy.get('#filter_ticket_category_type').should('have.value', option.value)
+    })
+    cy.get('.js-stools-btn-clear').click()
+    cy.doFrontendLogout()
+    cy.viewport(Cypress.config('viewportWidth'), Cypress.config('viewportHeight'))
+  })
+
   it('does not show the reviewer IP address or moderation fields to the public', () => {
     cy.request(url('index.php?option=com_jed&view=reviews')).then((res) => {
       const match = res.body.match(/view=review&(?:amp;)?id=(\d+)/) || res.body.match(/\/review\/(\d+)/)

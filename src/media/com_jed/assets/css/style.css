@@ -526,6 +526,26 @@ p:last-child {
   min-width: 220px;
 }
 
+.jed-tickets .filter-search-bar {
+  max-width: 100%;
+}
+.jed-tickets .js-stools-container-filters {
+  display: none;
+}
+.jed-tickets .js-stools-container-filters-visible {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jed-tickets .js-stools-field-filter {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.jed-tickets .js-stools-field-filter .form-select {
+  width: 100%;
+  min-width: 0;
+}
+
 /* ==========================================================================
    Stars
    ========================================================================== */
