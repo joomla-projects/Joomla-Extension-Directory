@@ -758,10 +758,12 @@ class ExtensionModel extends AdminModel
                 new BeforeDeleteEvent($this->event_before_delete, ['context' => $context, 'subject' => $table])
             )->getArgument('result', []);
 
+            // A plugin refused: skip this listing, like one the user may not delete.
             if (\in_array(false, $result, true)) {
-                $this->setError($table->getError());
+                unset($pks[$i]);
+                Log::add(Text::_('JLIB_APPLICATION_ERROR_DELETE_NOT_PERMITTED'), Log::WARNING, 'jerror');
 
-                return false;
+                continue;
             }
 
             $table->delete($pk);
