@@ -148,12 +148,14 @@ class ReviewformModel extends FormModel
         /* @var $app \Joomla\CMS\Application\SiteApplication */
         $app = Factory::getApplication();
 
-        // Load state from the request userState on edit or from the passed variable on default
+        // Load state from the request userState on edit or from the passed variable on default.
+        // Its own key: com_jed.edit.extension.id is the listing held by the extension form, and
+        // opening a review form must not change which listing that form saves to.
         if (Factory::getApplication()->input->get('layout') == 'edit') {
-            $id = Factory::getApplication()->getUserState('com_jed.edit.extension.id');
+            $id = Factory::getApplication()->getUserState('com_jed.edit.reviewform.extension_id');
         } else {
             $id = Factory::getApplication()->input->get('id');
-            Factory::getApplication()->setUserState('com_jed.edit.extension.id', $id);
+            Factory::getApplication()->setUserState('com_jed.edit.reviewform.extension_id', $id);
         }
 
         $this->setState('extension.id', $id);
@@ -205,7 +207,7 @@ class ReviewformModel extends FormModel
 
             if ($table !== false && $table->load($existingReviewId) && !empty($table->id)) {
                 $user = Factory::getApplication()->getIdentity();
-                if (empty($table->id) || JedHelper::isAdminOrSuperUser() || $table->created_by == $user->id) {
+                if (empty($table->id) || $user->authorise('core.edit', 'com_jed') || $table->created_by == $user->id) {
                     // Convert the Table to a clean stdClass. extension_id comes from the loaded
                     // row itself (the user is editing their own existing review).
                     $this->item = ArrayHelper::toObject(ArrayHelper::fromObject($table), stdClass::class);
@@ -279,6 +281,8 @@ class ReviewformModel extends FormModel
         $data['ip_address'] = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
         unset($data['flagged']);
 
+        $currentUser = Factory::getApplication()->getIdentity();
+
         if ($id && $isLoggedIn) {
             /* Editing an existing review - a user may only ever edit their own. */
             $table = $this->getTable();
@@ -287,8 +291,16 @@ class ReviewformModel extends FormModel
                 throw new Exception(Text::_('COM_JED_ITEM_DOESNT_EXIST'), 404);
             }
 
-            if ((int) $table->created_by !== (int) Factory::getApplication()->getIdentity()->id && !JedHelper::isAdminOrSuperUser()) {
+            $isAuthor = (int) $table->created_by === (int) $currentUser->id;
+
+            if (!$isAuthor && !$currentUser->authorise('core.edit', 'com_jed')) {
                 throw new Exception(Text::_("JERROR_ALERTNOAUTHOR"), 401);
+            }
+
+            // The address is the reviewer's, recorded for abuse work. When a moderator edits
+            // somebody else's review it stays the reviewer's, not the moderator's.
+            if (!$isAuthor) {
+                unset($data['ip_address']);
             }
 
             $data['id'] = $id;

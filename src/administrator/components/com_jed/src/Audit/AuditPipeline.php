@@ -38,11 +38,12 @@ use Throwable;
 class AuditPipeline
 {
     /**
-     * Largest extension zip the pipeline will download (50 MB).
+     * Largest extension zip the pipeline will audit (50 MB). One byte more is fetched, so a larger
+     * package is refused instead of being audited as its first 50 MB.
      *
      * @since 4.0.0
      */
-    private const MAX_ZIP_BYTES = 52428800;
+    public const MAX_ZIP_BYTES = 52428800;
 
     private readonly SafeHttpFetcher $fetcher;
 
@@ -66,7 +67,7 @@ class AuditPipeline
         private readonly int $dockerTimeoutSeconds = 900,
         ?SafeHttpFetcher $fetcher = null
     ) {
-        $this->fetcher = $fetcher ?? new SafeHttpFetcher(self::MAX_ZIP_BYTES, 60);
+        $this->fetcher = $fetcher ?? new SafeHttpFetcher(self::MAX_ZIP_BYTES + 1, 60);
     }
 
     /**
@@ -92,7 +93,18 @@ class AuditPipeline
         $payload = $job->payload ? json_decode((string) $job->payload, true) : [];
         $version = $payload['version'] ?? $extension->extension_version;
 
-        $jobWorkspace = rtrim($this->workspaceRoot, '/\\') . '/' . $job->id . '-' . uniqid();
+        // The workspace holds the developer's unpacked source: never somewhere the web server serves.
+        $workspaceRoot = rtrim($this->workspaceRoot, '/\\');
+
+        if (!is_dir($workspaceRoot)) {
+            Folder::create($workspaceRoot, 0700);
+        }
+
+        if (self::isInsideWebRoot($workspaceRoot)) {
+            throw new RuntimeException(\sprintf('The audit workspace %s is inside the web root; refusing to unpack an extension there.', $workspaceRoot));
+        }
+
+        $jobWorkspace = $workspaceRoot . '/' . (int) $job->id . '-' . bin2hex(random_bytes(8));
         $inputDir     = $jobWorkspace . '/input';
         $outputDir    = $jobWorkspace . '/output';
 
@@ -111,6 +123,10 @@ class AuditPipeline
             $sourceFiles  = $this->collectSourceFiles($outputDir . '/src');
             $claudeResult = $this->claudeAuditor->audit((string) $extension->name, (string) $version, $sourceFiles, $phpstanReportText);
 
+            // The AI review reads the developer's own code, so it can be steered by it: it is
+            // advice for the team, never a verdict, and the report says so at the top.
+            $claudeReport = $this->text('COM_JED_AUDIT_CLAUDE_ADVISORY') . "\n\n" . $claudeResult->reportMarkdown;
+
             $reportDir = rtrim($this->reportsRoot, '/\\') . '/' . $job->id;
             Folder::create($reportDir);
             $this->denyWebAccess(rtrim($this->reportsRoot, '/\\'));
@@ -119,9 +135,9 @@ class AuditPipeline
             file_put_contents($phpstanReportPath, $phpstanReportText);
 
             $claudeReportPath = $reportDir . '/claude-security-report.md';
-            file_put_contents($claudeReportPath, $claudeResult->reportMarkdown);
+            file_put_contents($claudeReportPath, $claudeReport);
 
-            $this->sendReportEmail($extension, (string) $version, $phpstanReportText, $claudeResult->reportMarkdown);
+            $this->sendReportEmail($extension, (string) $version, $phpstanReportText, $claudeReport);
 
             return [
                 'phpstan_report_path' => $phpstanReportPath,
@@ -129,8 +145,85 @@ class AuditPipeline
                 'docker_exit_code'    => $dockerResult->exitCode,
             ];
         } finally {
-            Folder::delete($jobWorkspace);
+            $this->deleteWorkspace($jobWorkspace, (int) $job->id);
         }
+    }
+
+    /**
+     * Where the per-job workspaces go by default: the system temp folder, which is outside the
+     * web root (Joomla's own tmp folder often is not).
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function defaultWorkspaceRoot(): string
+    {
+        return rtrim(sys_get_temp_dir(), '/\\') . '/jed-audit-workspace';
+    }
+
+    /**
+     * Whether a folder is the site root or lies under it.
+     *
+     * @param string $path An existing folder.
+     *
+     * @return boolean
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function isInsideWebRoot(string $path): bool
+    {
+        $real = realpath($path);
+        $root = realpath(JPATH_ROOT);
+
+        if ($real === false || $root === false) {
+            // Cannot tell: treat it as unsafe.
+            return true;
+        }
+
+        $normalise = static function (string $dir): string {
+            $dir = rtrim(str_replace('\\', '/', $dir), '/') . '/';
+
+            return DIRECTORY_SEPARATOR === '\\' ? strtolower($dir) : $dir;
+        };
+
+        return str_starts_with($normalise($real), $normalise($root));
+    }
+
+    /**
+     * Remove a job's workspace, and log it when that does not work: the folder holds a
+     * developer's source and must not stay behind unnoticed.
+     *
+     * @param string $jobWorkspace The job's workspace folder.
+     * @param int    $jobId        The queue job id, for the log.
+     *
+     * @return boolean  True when the folder is gone.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function deleteWorkspace(string $jobWorkspace, int $jobId): bool
+    {
+        $error = '';
+
+        try {
+            Folder::delete($jobWorkspace);
+        } catch (Throwable $e) {
+            $error = $e->getMessage();
+        }
+
+        clearstatcache();
+
+        if (!is_dir($jobWorkspace)) {
+            return true;
+        }
+
+        Log::add(
+            \sprintf('Audit job #%d could not delete its workspace %s; remove it by hand. %s', $jobId, $jobWorkspace, $error),
+            Log::ERROR,
+            'com_jed'
+        );
+
+        return false;
     }
 
     /**
@@ -201,13 +294,34 @@ class AuditPipeline
         }
 
         if (!$result->isOk()) {
-            $language = Factory::getApplication()->getLanguage();
-            $language->load('com_jed', JPATH_ADMINISTRATOR . '/components/com_jed');
+            throw new RuntimeException(\sprintf($this->text('COM_JED_AUDIT_DOWNLOAD_FAILED'), $result->status));
+        }
 
-            throw new RuntimeException(\sprintf($language->_('COM_JED_AUDIT_DOWNLOAD_FAILED'), $result->status));
+        // The fetcher stops one byte past the cap: a body that long is a larger package, which is
+        // refused rather than audited as its first part.
+        if (\strlen($result->body) > self::MAX_ZIP_BYTES) {
+            throw new RuntimeException(\sprintf($this->text('COM_JED_AUDIT_PACKAGE_TOO_LARGE'), (int) (self::MAX_ZIP_BYTES / 1048576)));
         }
 
         file_put_contents($destination, $result->body);
+    }
+
+    /**
+     * A component string, not yet formatted. The audit runs from the queue worker, outside
+     * the administrator, so the component's strings are loaded here first.
+     *
+     * @param string $key The language key.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function text(string $key): string
+    {
+        $language = Factory::getApplication()->getLanguage();
+        $language->load('com_jed', JPATH_ADMINISTRATOR . '/components/com_jed');
+
+        return $language->_($key);
     }
 
     /**

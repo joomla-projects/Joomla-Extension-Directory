@@ -16,6 +16,7 @@
 use Jed\Component\Vel\Administrator\Enum\MessageVisibility;
 use Jed\Component\Vel\Administrator\Enum\ParticipantRole;
 use Jed\Component\Vel\Administrator\Service\MessageService;
+use Jed\Component\Vel\Administrator\Service\ReportService;
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
@@ -133,6 +134,17 @@ foreach ($participants as $participant) {
             <fieldset>
                 <legend class="fs-6"><?php echo Text::_('COM_VEL_LEGEND_NOTIFY_VENDOR'); ?></legend>
                 <p class="form-text"><?php echo Text::_($hasVendor ? 'COM_VEL_NOTIFY_VENDOR_AGAIN_DESC' : 'COM_VEL_NOTIFY_VENDOR_DESC'); ?></p>
+                <?php $reported = (new ReportService(Factory::getContainer()->get(DatabaseInterface::class), $service))->reportedDeveloperContacts($advisoryId); ?>
+                <?php if ($reported !== []) : ?>
+                    <?php
+                    $listed = [];
+
+                    foreach ($reported as $reportedEmail => $reportedName) {
+                        $listed[] = $escape(trim($reportedName . ' <' . $reportedEmail . '>'));
+                    }
+                    ?>
+                    <p class="form-text"><?php echo Text::sprintf('COM_VEL_NOTIFY_VENDOR_REPORTED_CONTACTS', implode(', ', $listed)); ?></p>
+                <?php endif; ?>
                 <div class="row g-2">
                     <div class="col-md-6">
                         <label class="form-label" for="vel-vendor-email"><?php echo Text::_('COM_VEL_FIELD_VENDOR_EMAIL_LABEL'); ?></label>

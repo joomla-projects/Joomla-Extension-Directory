@@ -144,4 +144,62 @@ final class AuditPipelineGuardTest extends TestCase
             'not found'            => [404],
         ];
     }
+
+    public function testThePackageIsFetchedOneBytePastTheCap(): void
+    {
+        $pipeline = new AuditPipeline(
+            $this->createStub(DatabaseInterface::class),
+            $this->createStub(DockerRunner::class),
+            $this->createStub(ClaudeAuditor::class),
+            $this->dir,
+            $this->dir
+        );
+
+        $fetcher = (new ReflectionClass($pipeline))->getProperty('fetcher')->getValue($pipeline);
+
+        $this->assertSame(
+            AuditPipeline::MAX_ZIP_BYTES + 1,
+            (new ReflectionClass($fetcher))->getProperty('maxBytes')->getValue($fetcher)
+        );
+    }
+
+    public function testAPackageLargerThanTheCapIsRefusedWithoutWritingAFile(): void
+    {
+        $destination = $this->dir . '/extension.zip';
+        $fetcher     = $this->createStub(SafeHttpFetcher::class);
+        $fetcher->method('fetch')->willReturn(
+            new FetchResult(false, status: 200, body: str_repeat('x', AuditPipeline::MAX_ZIP_BYTES + 1))
+        );
+
+        // A stub language: the real one recurses in Folder::create on some test machines.
+        $language = $this->createStub(Language::class);
+        $language->method('_')->willReturnArgument(0);
+        $application = $this->createStub(CMSApplicationInterface::class);
+        $application->method('getLanguage')->willReturn($language);
+        $previousApplication  = Factory::$application;
+        Factory::$application = $application;
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('COM_JED_AUDIT_PACKAGE_TOO_LARGE');
+
+        try {
+            $this->callPrivate('downloadExtensionZip', ['https://example.com/extension.zip', $destination], $fetcher);
+        } finally {
+            Factory::$application = $previousApplication;
+            $this->assertFileDoesNotExist($destination);
+        }
+    }
+
+    public function testAPackageOfExactlyTheCapIsAccepted(): void
+    {
+        $destination = $this->dir . '/extension.zip';
+        $fetcher     = $this->createStub(SafeHttpFetcher::class);
+        $fetcher->method('fetch')->willReturn(
+            new FetchResult(false, status: 200, body: str_repeat('x', AuditPipeline::MAX_ZIP_BYTES))
+        );
+
+        $this->callPrivate('downloadExtensionZip', ['https://example.com/extension.zip', $destination], $fetcher);
+
+        $this->assertSame(AuditPipeline::MAX_ZIP_BYTES, filesize($destination));
+    }
 }

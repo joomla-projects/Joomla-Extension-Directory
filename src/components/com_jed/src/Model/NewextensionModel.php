@@ -197,7 +197,8 @@ class NewextensionModel extends FormModel
         $data['owner']           = $ownerId;
         $data['organisation_id'] = $organisationId;
         $data['logo']            = $this->storeUploadedLogo($extensionId, '');
-        unset($data['created']);
+        // The JED's own copy of the package is set by the team only, never by the submitter.
+        unset($data['created'], $data['internal_download_url']);
 
         $table = $this->getTable();
         $table->setUseExceptions(true);

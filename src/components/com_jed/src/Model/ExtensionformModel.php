@@ -524,12 +524,18 @@ class ExtensionformModel extends FormModel
     public function save(array $data): bool
     {
         $app         = Factory::getApplication();
-        $id          = $app->getUserState('com_jed.edit.extension.id');
-        $extensionId = (int) ($data['id'] ?? $this->getState('extension.id', $id));
-        $extensionId = $id;
+        $extensionId = (int) $app->getUserState('com_jed.edit.extension.id');
 
         if (!$extensionId) {
             throw new Exception(Text::_('COM_JED_EXTENSION_ID_MISSING'), 400);
+        }
+
+        // The listing is the one held in the session since the edit started; the form also
+        // posts the id it was opened for. If the two differ, the held id was changed in the
+        // meantime (another tab, another edit link) and saving would write this form's content
+        // onto a different listing - refuse instead.
+        if ((int) ($data['id'] ?? 0) !== $extensionId) {
+            throw new Exception(Text::_('COM_JED_EXTENSION_EDIT_ID_MISMATCH'), 409);
         }
 
         // Owning or maintaining the listing (P1-03) says *which* listings this person may touch;
@@ -549,13 +555,18 @@ class ExtensionformModel extends FormModel
         // with the request. #__jed_extensions_history.owner is NOT NULL with no default, so it
         // must be re-populated here from the live row before binding, or the INSERT fails with
         // "Field 'owner' doesn't have a default value".
-        $ownerId = (int) $db->setQuery(
+        $live = $db->setQuery(
             $db->getQuery(true)
-                ->select($db->quoteName('owner'))
+                ->select($db->quoteName(['owner', 'internal_download_url']))
                 ->from($db->quoteName('#__jed_extensions'))
                 ->where($db->quoteName('id') . ' = :eid')
                 ->bind(':eid', $extensionId, ParameterType::INTEGER)
-        )->loadResult();
+        )->loadObject();
+        $ownerId = (int) ($live->owner ?? 0);
+
+        // The JED's own copy of the package is set by the team only, never from this form: the
+        // revision carries the live value, and approve() does not promote it anyway.
+        $data['internal_download_url'] = (string) ($live->internal_download_url ?? '');
 
         // Force a new INSERT rather than an UPDATE of an existing history entry.
         $data['id']              = 0;
