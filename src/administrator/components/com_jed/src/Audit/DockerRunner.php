@@ -36,17 +36,49 @@ class DockerRunner
     public const WORK_SIZE = '1500m';
 
     /**
+     * The `uid:gid` the container runs as; empty to leave it to the image.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private readonly string $containerUser;
+
+    /**
      * @param ProcessRunner $processRunner  Runs the `docker` CLI.
      * @param string        $dockerBinary   Path to the docker binary.
      * @param string        $image          The audit image tag.
+     * @param string|null   $containerUser  `uid:gid` to run the container as. Null: the user this
+     *                                      PHP process runs as, where that can be found out.
      *
      * @since 4.0.0
      */
     public function __construct(
         private readonly ProcessRunner $processRunner,
         private readonly string $dockerBinary = 'docker',
-        private readonly string $image = 'jed-audit:latest'
+        private readonly string $image = 'jed-audit:latest',
+        ?string $containerUser = null
     ) {
+        $this->containerUser = $containerUser ?? self::hostUser();
+    }
+
+    /**
+     * The `uid:gid` of the user this PHP process runs as (the web or CLI user), so that whatever
+     * the container writes to the output folder belongs to that user and can be deleted by it.
+     * Empty when it cannot be found out (no posix extension, e.g. on Windows) or when PHP runs
+     * as root, where a container user would gain nothing.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function hostUser(): string
+    {
+        if (!\function_exists('posix_geteuid') || !\function_exists('posix_getegid')) {
+            return '';
+        }
+
+        $uid = posix_geteuid();
+
+        return $uid === 0 ? '' : $uid . ':' . posix_getegid();
     }
 
     /**
@@ -81,8 +113,14 @@ class DockerRunner
             '--tmpfs', '/tmp:rw,nosuid,size=256m',
             '-v', $inputDir . ':/audit/input:ro',
             '-v', $outputDir . ':/audit/output',
-            $this->image,
         ];
+
+        if ($this->containerUser !== '') {
+            // Files the container leaves behind must be deletable by the host process afterwards.
+            array_push($command, '--user', $this->containerUser, '-e', 'HOME=/tmp');
+        }
+
+        $command[] = $this->image;
 
         return $this->processRunner->run($command, null, $timeoutSeconds);
     }
