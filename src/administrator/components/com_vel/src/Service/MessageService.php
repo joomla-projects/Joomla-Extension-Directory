@@ -74,13 +74,15 @@ class MessageService
      * @param string          $name       Their name.
      * @param string          $email      Their address; the identity key within the case.
      * @param int|null        $userId     Their account, if any.
+     * @param bool            $notify     Whether a new participant is mailed case messages. Only
+     *                                    used when the participant is created.
      *
      * @return array{participant: object, token: ?string}  The row and, when newly created or
      *                                                       re-keyed, the plain token to mail.
      *
      * @since 4.0.0
      */
-    public function ensureParticipant(?int $advisoryId, ?int $reportId, ParticipantRole $role, string $name, string $email, ?int $userId = null): array
+    public function ensureParticipant(?int $advisoryId, ?int $reportId, ParticipantRole $role, string $name, string $email, ?int $userId = null, bool $notify = true): array
     {
         $email = mb_strtolower(trim($email));
         $query = $this->db->getQuery(true)
@@ -100,8 +102,18 @@ class MessageService
         if ($existing !== null) {
             $token = null;
 
+            // An "other" participant is an address that wrote in on its own (ThreadResolver) and
+            // is told nothing. The team naming that address in a role - as the vendor contact,
+            // say - is what vouches for it: it takes that role, is notified from now on, and gets
+            // a fresh link.
+            if ((string) $existing->role === ParticipantRole::OTHER->value && $role !== ParticipantRole::OTHER) {
+                $this->promote((int) $existing->id, $role);
+
+                $token = $this->rekey((int) $existing->id);
+            }
+
             // A token that has run out gets renewed so the next mail carries a working link.
-            if (!empty($existing->token_expires) && strtotime((string) $existing->token_expires) < time()) {
+            if ($token === null && !empty($existing->token_expires) && strtotime((string) $existing->token_expires) < time()) {
                 $token = $this->rekey((int) $existing->id);
             }
 
@@ -122,13 +134,38 @@ class MessageService
             'user_id'       => $userId > 0 ? $userId : null,
             'access_token'  => hash('sha256', $token),
             'token_expires' => Factory::getDate('now +' . self::TOKEN_DAYS . ' days')->toSql(),
-            'notify'        => 1,
+            'notify'        => $notify ? 1 : 0,
             'created'       => Factory::getDate()->toSql(),
         ];
 
         $this->db->insertObject('#__vel_participants', $row, 'id');
 
         return ['participant' => $row, 'token' => $token];
+    }
+
+    /**
+     * Give a participant a role and switch their notifications on.
+     *
+     * @param int             $participantId The participant.
+     * @param ParticipantRole $role          The new role.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function promote(int $participantId, ParticipantRole $role): void
+    {
+        $value = $role->value;
+
+        $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->update($this->db->quoteName('#__vel_participants'))
+                ->set($this->db->quoteName('role') . ' = :role')
+                ->set($this->db->quoteName('notify') . ' = 1')
+                ->where($this->db->quoteName('id') . ' = :id')
+                ->bind(':role', $value)
+                ->bind(':id', $participantId, ParameterType::INTEGER)
+        )->execute();
     }
 
     /**
@@ -421,6 +458,12 @@ class MessageService
         )->loadObject();
 
         if ($message === null || (int) ($participant->notify ?? 1) !== 1 || (string) $participant->email === '') {
+            return false;
+        }
+
+        // Nobody has vouched for an "other" participant (an address that wrote in citing the
+        // case): case correspondence never goes to one, whatever the message's visibility.
+        if ((ParticipantRole::tryFrom((string) ($participant->role ?? '')) ?? ParticipantRole::OTHER) === ParticipantRole::OTHER) {
             return false;
         }
 
