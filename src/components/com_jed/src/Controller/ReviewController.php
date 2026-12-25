@@ -14,6 +14,8 @@ namespace Jed\Component\Jed\Site\Controller;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Exception;
+use Jed\Component\Jed\Administrator\Access\JedAccessHelper;
+use Jed\Component\Jed\Administrator\Access\Privilege;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
@@ -152,6 +154,10 @@ class ReviewController extends BaseController
         $text = $app->getInput()->get('developer_response', '', 'raw');
 
         try {
+            // A developer response speaks for the listing: a ban or a withdrawn edit_listing
+            // privilege stops it like it stops editing the listing.
+            JedAccessHelper::assertMay((int) $app->getIdentity()->id, Privilege::EDIT_LISTING);
+
             if (trim($text) === '') {
                 throw new Exception(Text::_('COM_JED_REVIEW_DEVELOPER_RESPONSE_EMPTY'), 400);
             }
@@ -184,6 +190,7 @@ class ReviewController extends BaseController
         $model = $this->getModel('Review', 'Site');
 
         try {
+            JedAccessHelper::assertMay((int) $app->getIdentity()->id, Privilege::EDIT_LISTING);
             $model->deleteOwnResponse($id);
             $this->setMessage(Text::_('COM_JED_ITEM_DELETED_SUCCESSFULLY'));
         } catch (Exception $e) {

@@ -1022,6 +1022,10 @@ class OrganisationService
             throw new RuntimeException(Text::_('COM_JED_ORGANISATION_ERROR_ONLY_PRIMARY'));
         }
 
+        if (!$this->isStaff($actorId)) {
+            JedAccessHelper::assertMay($actorId, Privilege::EDIT_LISTING);
+        }
+
         $row = $this->membership($organisationId, $userId);
 
         if (
@@ -1331,6 +1335,10 @@ class OrganisationService
         ) {
             throw new RuntimeException(Text::_('COM_JED_ORGANISATION_ERROR_NOT_ADMIN'));
         }
+
+        // Administering an organisation is acting for its listings: a banned administrator, or
+        // one whose edit_listing privilege was withdrawn, is refused like the members they act on.
+        JedAccessHelper::assertMay($actorId, Privilege::EDIT_LISTING);
     }
 
     /**

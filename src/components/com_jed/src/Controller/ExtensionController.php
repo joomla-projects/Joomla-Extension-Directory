@@ -14,6 +14,8 @@ namespace Jed\Component\Jed\Site\Controller;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Exception;
+use Jed\Component\Jed\Administrator\Access\JedAccessHelper;
+use Jed\Component\Jed\Administrator\Access\Privilege;
 use Jed\Component\Jed\Site\Helper\JedHelper;
 use Jed\Component\Jed\Site\Model\ExtensionModel;
 use Joomla\CMS\Factory;
@@ -160,6 +162,10 @@ class ExtensionController extends BaseController
             $error = Text::_('COM_JED_ONLINE_STATE_NOT_YOURS');
         } else {
             try {
+                // Taking a listing on- or offline is editing it: a ban or a withdrawn edit_listing
+                // privilege stops it.
+                JedAccessHelper::assertMay((int) $app->getIdentity()->id, Privilege::EDIT_LISTING);
+
                 /** @var ExtensionModel $model */
                 $model = $this->getModel('Extension', 'Site');
                 $model->setOnlineState($extensionId, $online);
