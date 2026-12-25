@@ -540,7 +540,9 @@ class ExtensionformModel extends FormModel
             throw new Exception(Text::_('JERROR_ALERTNOAUTHOR'), 401);
         }
 
-        $categories = (array) ($data['categories'] ?? []);
+        // Only published com_jed categories; the category map is written live.
+        $data       = $this->withPublishedCategories($data);
+        $categories = $data['categories'];
 
         $db = $this->getDatabase();
 
