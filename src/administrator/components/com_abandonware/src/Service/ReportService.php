@@ -19,6 +19,7 @@ namespace Jed\Component\Abandonware\Administrator\Service;
 use Jed\Component\Abandonware\Administrator\Enum\CaseSource;
 use Jed\Component\Jed\Administrator\Access\JedAccessHelper;
 use Jed\Component\Jed\Administrator\Access\Privilege;
+use Jed\Component\Jed\Site\Helper\JedHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\User\User;
@@ -240,7 +241,7 @@ class ReportService
     /**
      * @param int $extensionId The listing.
      *
-     * @return bool  Whether it exists and has not been soft-deleted.
+     * @return bool  Whether it exists and the reporter may see it (the frontend visibility rule).
      *
      * @since 4.0.0
      */
@@ -249,9 +250,9 @@ class ReportService
         return (bool) $this->db->setQuery(
             $this->db->getQuery(true)
                 ->select('1')
-                ->from($this->db->quoteName('#__jed_extensions'))
-                ->where($this->db->quoteName('id') . ' = :id')
-                ->where($this->db->quoteName('deleted') . ' = 0')
+                ->from($this->db->quoteName('#__jed_extensions', 'a'))
+                ->where($this->db->quoteName('a.id') . ' = :id')
+                ->where(JedHelper::getExtensionVisibilityCondition($this->db, 'a'))
                 ->bind(':id', $extensionId, ParameterType::INTEGER)
                 ->setLimit(1)
         )->loadResult();
