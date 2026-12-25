@@ -205,7 +205,7 @@ class ReviewformModel extends FormModel
 
             if ($table !== false && $table->load($existingReviewId) && !empty($table->id)) {
                 $user = Factory::getApplication()->getIdentity();
-                if (empty($table->id) || JedHelper::isAdminOrSuperUser() || $table->created_by == $user->id) {
+                if (empty($table->id) || $user->authorise('core.edit', 'com_jed') || $table->created_by == $user->id) {
                     // Convert the Table to a clean stdClass. extension_id comes from the loaded
                     // row itself (the user is editing their own existing review).
                     $this->item = ArrayHelper::toObject(ArrayHelper::fromObject($table), stdClass::class);
@@ -279,6 +279,8 @@ class ReviewformModel extends FormModel
         $data['ip_address'] = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
         unset($data['flagged']);
 
+        $currentUser = Factory::getApplication()->getIdentity();
+
         if ($id && $isLoggedIn) {
             /* Editing an existing review - a user may only ever edit their own. */
             $table = $this->getTable();
@@ -287,8 +289,16 @@ class ReviewformModel extends FormModel
                 throw new Exception(Text::_('COM_JED_ITEM_DOESNT_EXIST'), 404);
             }
 
-            if ((int) $table->created_by !== (int) Factory::getApplication()->getIdentity()->id && !JedHelper::isAdminOrSuperUser()) {
+            $isAuthor = (int) $table->created_by === (int) $currentUser->id;
+
+            if (!$isAuthor && !$currentUser->authorise('core.edit', 'com_jed')) {
                 throw new Exception(Text::_("JERROR_ALERTNOAUTHOR"), 401);
+            }
+
+            // The address is the reviewer's, recorded for abuse work. When a moderator edits
+            // somebody else's review it stays the reviewer's, not the moderator's.
+            if (!$isAuthor) {
+                unset($data['ip_address']);
             }
 
             $data['id'] = $id;

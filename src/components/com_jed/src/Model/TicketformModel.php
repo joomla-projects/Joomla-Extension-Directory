@@ -145,7 +145,7 @@ class TicketformModel extends FormModel
             if ($table !== false && $table->load($id) && !empty($table->id)) {
                 $user = Factory::getApplication()->getIdentity();
                 $id   = $table->id;
-                if (JedHelper::isAdminOrSuperUser() || $table->created_by == $user->id) {
+                if ($user->authorise('core.edit', 'com_jed') || $table->created_by == $user->id) {
                     // Convert the Table to a clean stdClass.
                     $this->item                       = ArrayHelper::toObject(ArrayHelper::fromObject($table), stdClass::class);
                     $this->item->ticket_messages      = self::getTicketMessages($id);
@@ -205,7 +205,7 @@ class TicketformModel extends FormModel
     {
         $user = Factory::getApplication()->getIdentity();
 
-        if (!$pk || JedHelper::userIDItem($pk, $this->dbtable) || JedHelper::isAdminOrSuperUser())
+        if (!$pk || JedHelper::userIDItem($pk, $this->dbtable) || $user->authorise('core.delete', 'com_jed'))
         {
             if (empty($pk))
             {
