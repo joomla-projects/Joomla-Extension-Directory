@@ -92,7 +92,18 @@ class AuditPipeline
         $payload = $job->payload ? json_decode((string) $job->payload, true) : [];
         $version = $payload['version'] ?? $extension->extension_version;
 
-        $jobWorkspace = rtrim($this->workspaceRoot, '/\\') . '/' . $job->id . '-' . uniqid();
+        // The workspace holds the developer's unpacked source: never somewhere the web server serves.
+        $workspaceRoot = rtrim($this->workspaceRoot, '/\\');
+
+        if (!is_dir($workspaceRoot)) {
+            Folder::create($workspaceRoot, 0700);
+        }
+
+        if (self::isInsideWebRoot($workspaceRoot)) {
+            throw new RuntimeException(\sprintf('The audit workspace %s is inside the web root; refusing to unpack an extension there.', $workspaceRoot));
+        }
+
+        $jobWorkspace = $workspaceRoot . '/' . (int) $job->id . '-' . bin2hex(random_bytes(8));
         $inputDir     = $jobWorkspace . '/input';
         $outputDir    = $jobWorkspace . '/output';
 
@@ -129,8 +140,85 @@ class AuditPipeline
                 'docker_exit_code'    => $dockerResult->exitCode,
             ];
         } finally {
-            Folder::delete($jobWorkspace);
+            $this->deleteWorkspace($jobWorkspace, (int) $job->id);
         }
+    }
+
+    /**
+     * Where the per-job workspaces go by default: the system temp folder, which is outside the
+     * web root (Joomla's own tmp folder often is not).
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function defaultWorkspaceRoot(): string
+    {
+        return rtrim(sys_get_temp_dir(), '/\\') . '/jed-audit-workspace';
+    }
+
+    /**
+     * Whether a folder is the site root or lies under it.
+     *
+     * @param string $path An existing folder.
+     *
+     * @return boolean
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function isInsideWebRoot(string $path): bool
+    {
+        $real = realpath($path);
+        $root = realpath(JPATH_ROOT);
+
+        if ($real === false || $root === false) {
+            // Cannot tell: treat it as unsafe.
+            return true;
+        }
+
+        $normalise = static function (string $dir): string {
+            $dir = rtrim(str_replace('\\', '/', $dir), '/') . '/';
+
+            return DIRECTORY_SEPARATOR === '\\' ? strtolower($dir) : $dir;
+        };
+
+        return str_starts_with($normalise($real), $normalise($root));
+    }
+
+    /**
+     * Remove a job's workspace, and log it when that does not work: the folder holds a
+     * developer's source and must not stay behind unnoticed.
+     *
+     * @param string $jobWorkspace The job's workspace folder.
+     * @param int    $jobId        The queue job id, for the log.
+     *
+     * @return boolean  True when the folder is gone.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function deleteWorkspace(string $jobWorkspace, int $jobId): bool
+    {
+        $error = '';
+
+        try {
+            Folder::delete($jobWorkspace);
+        } catch (Throwable $e) {
+            $error = $e->getMessage();
+        }
+
+        clearstatcache();
+
+        if (!is_dir($jobWorkspace)) {
+            return true;
+        }
+
+        Log::add(
+            \sprintf('Audit job #%d could not delete its workspace %s; remove it by hand. %s', $jobId, $jobWorkspace, $error),
+            Log::ERROR,
+            'com_jed'
+        );
+
+        return false;
     }
 
     /**
