@@ -342,7 +342,7 @@ class TicketModel extends AdminModel
      * @param int $extensionId The listing.
      * @param int $ticketId    The ticket.
      *
-     * @return array{available: bool, status: string, message: string, version: ?string, package: ?array, result: ?array, error: ?string, audit: ?object}
+     * @return array{available: bool, status: string, message: string, version: ?string, package: ?array, result: ?array, error: ?string, audit: ?object, mayRun: bool}
      *
      * @since 4.0.0
      */
@@ -381,6 +381,7 @@ class TicketModel extends AdminModel
                 'result'    => isset($stored['result']) && \is_array($stored['result']) ? $stored['result'] : null,
                 'error'     => isset($stored['error']) ? (string) $stored['error'] : null,
                 'audit'     => $audit,
+                'mayRun'    => $this->getCurrentUser()->authorise('jed.checker.run', 'com_jed'),
         ];
     }
 

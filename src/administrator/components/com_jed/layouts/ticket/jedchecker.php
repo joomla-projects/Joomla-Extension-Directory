@@ -13,7 +13,7 @@
  * plus the latest JED audit-pipeline job for the listing when the user may see audit results.
  * See JedCheckerService and Ticket\HtmlView::loadJedChecker(). Team-only.
  *
- * @var array{available: bool, status: string, message: string, version: ?string, package: ?array, result: ?array, error: ?string, audit: ?object, ticketId: int} $displayData
+ * @var array{available: bool, status: string, message: string, version: ?string, package: ?array, result: ?array, error: ?string, audit: ?object, mayRun?: bool, ticketId: int} $displayData
  */
 
 // No direct access
@@ -33,6 +33,7 @@ $package   = $displayData['package'];
 $result    = $displayData['result'];
 $error     = $displayData['error'];
 $audit     = $displayData['audit'];
+$mayRun    = !empty($displayData['mayRun']);
 
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 
@@ -105,7 +106,7 @@ $badges = static function (array $counts): string {
                 <?php endif; ?>
             </dl>
 
-            <?php if ($available && $package !== null) : ?>
+            <?php if ($available && $package !== null && $mayRun) : ?>
                 <button type="button" class="btn btn-primary btn-sm" onclick="Joomla.submitbutton('ticket.jedcheck')">
                     <span class="icon-search" aria-hidden="true"></span>
                     <?php echo Text::_($result === null ? 'COM_JED_JEDCHECKER_RUN' : 'COM_JED_JEDCHECKER_RUN_AGAIN'); ?>
