@@ -16,7 +16,7 @@ namespace Jed\Component\Abandonware\Administrator\Model;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-use Jed\Component\Abandonware\Administrator\Enum\CaseStatus;
+use Jed\Component\Abandonware\Administrator\Log\DecisionLog;
 use Jed\Component\Abandonware\Administrator\Service\CaseService;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
@@ -24,6 +24,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\CMS\Table\Table;
 use Joomla\Database\ParameterType;
+use Joomla\Utilities\ArrayHelper;
 
 /**
  * The single-case editor.
@@ -68,7 +69,50 @@ class CaseModel extends AdminModel
      */
     public function getForm($data = [], $loadData = true)
     {
-        return $this->loadForm('com_abandonware.case', 'case', ['control' => 'jform', 'load_data' => $loadData]) ?: false;
+        $form = $this->loadForm('com_abandonware.case', 'case', ['control' => 'jform', 'load_data' => $loadData]);
+
+        if (!$form) {
+            return false;
+        }
+
+        // Once the subject is locked, show it read-only and drop it from what gets saved;
+        // save() enforces the same rule for any other caller.
+        $existing = $this->loadLockState((int) $this->getState($this->getName() . '.id'));
+
+        if ($existing !== null && CaseService::subjectIsLocked($existing)) {
+            foreach (array_merge(CaseService::SUBJECT_FIELDS, ['extension_id']) as $field) {
+                $form->setFieldAttribute($field, 'readonly', 'true');
+                $form->setFieldAttribute($field, 'filter', 'unset');
+            }
+        }
+
+        return $form;
+    }
+
+    /**
+     * Read what decides whether a case's subject is locked.
+     *
+     * @param int $id The case id.
+     *
+     * @return object|null  Null for a new or unknown case.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function loadLockState(int $id): ?object
+    {
+        if ($id <= 0) {
+            return null;
+        }
+
+        $db = $this->getDatabase();
+
+        return $db->setQuery(
+            $db->getQuery(true)
+                ->select($db->quoteName(['extension_id', 'status', 'contact_time']))
+                ->from($db->quoteName('#__jed_abandonware_cases'))
+                ->where($db->quoteName('id') . ' = :id')
+                ->bind(':id', $id, ParameterType::INTEGER)
+        )->loadObject() ?: null;
     }
 
     /**
@@ -175,39 +219,148 @@ class CaseModel extends AdminModel
             unset($data[$owned]);
         }
 
-        // The listing a case is about may only be changed while the case is still being triaged.
+        // The subject of a case may only be changed while the case is still being triaged.
         // Once the owner has been contacted, the contact attempt, the grace period and - for an
-        // abandoned case - the public marker all belong to *that* listing. Re-pointing the case
-        // afterwards would put a public "abandoned" marker on a different listing whose owner was
-        // never contacted, walking straight past the invariant CaseService::markAbandoned()
-        // enforces ("cannot be marked abandoned without a recorded contact attempt").
-        $id = (int) ($data['id'] ?? 0);
+        // abandoned case - the public marker all belong to *that* listing and *that* name.
+        // Re-pointing the case afterwards would put a public "abandoned" marker on a different
+        // listing whose owner was never contacted, walking straight past the invariant
+        // CaseService::markAbandoned() enforces ("cannot be marked abandoned without a recorded
+        // contact attempt"); rewording the name, developer or URL would do the same for the text
+        // the public page prints.
+        $id       = (int) ($data['id'] ?? 0);
+        $existing = $this->loadLockState($id);
 
-        if ($id > 0 && \array_key_exists('extension_id', $data)) {
-            $existing = $this->getDatabase()->setQuery(
-                $this->getDatabase()->getQuery(true)
-                    ->select($this->getDatabase()->quoteName(['extension_id', 'status', 'contact_time']))
-                    ->from($this->getDatabase()->quoteName('#__jed_abandonware_cases'))
-                    ->where($this->getDatabase()->quoteName('id') . ' = :id')
-                    ->bind(':id', $id, ParameterType::INTEGER)
-            )->loadObject();
-
-            $newExtension = (int) ($data['extension_id'] ?? 0);
-
+        if ($existing !== null && CaseService::subjectIsLocked($existing)) {
             if (
-                $existing !== null
-                && $newExtension !== (int) $existing->extension_id
-                && (
-                    !empty($existing->contact_time)
-                    || !\in_array((string) $existing->status, [CaseStatus::RECEIVED->value, CaseStatus::REVIEWING->value], true)
-                )
+                \array_key_exists('extension_id', $data)
+                && (int) ($data['extension_id'] ?? 0) !== (int) $existing->extension_id
             ) {
                 $this->setError(Text::_('COM_ABANDONWARE_ERROR_EXTENSION_LOCKED'));
 
                 return false;
             }
+
+            foreach (array_merge(CaseService::SUBJECT_FIELDS, ['extension_id']) as $locked) {
+                unset($data[$locked]);
+            }
         }
 
         return parent::save($data);
+    }
+
+    /**
+     * The ACL action a state change needs on top of `core.edit.state`, set by {@see publish()}.
+     *
+     * @var string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private string $stateAction = 'abandonware.resolve';
+
+    /**
+     * Change the public state of cases.
+     *
+     * Publishing puts a public statement about somebody's product on the site, so it needs
+     * `abandonware.mark`, the same right as marking a case. Taking a case off the list (unpublish,
+     * archive, trash) withdraws the JED's position and needs `abandonware.resolve`.
+     *
+     * @param array $pks   The case ids.
+     * @param int   $value The new state.
+     *
+     * @return bool
+     *
+     * @throws \RuntimeException  The user lacks the abandonware right for this change.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function publish(&$pks, $value = 1)
+    {
+        $this->stateAction = (int) $value === 1 ? 'abandonware.mark' : 'abandonware.resolve';
+
+        if (!$this->getCurrentUser()->authorise($this->stateAction, 'com_abandonware')) {
+            throw new \RuntimeException(Text::_('JLIB_APPLICATION_ERROR_EDITSTATE_NOT_PERMITTED'), 403);
+        }
+
+        $result = parent::publish($pks, $value);
+
+        if ($result) {
+            DecisionLog::state('com_abandonware.case', DecisionLog::CASE_STATE, $this->titles($pks), (int) $value);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Delete cases; needs `abandonware.resolve` on top of `core.delete`.
+     *
+     * @param array $pks The case ids.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function delete(&$pks)
+    {
+        $titles = $this->titles((array) $pks);
+        $result = parent::delete($pks);
+
+        if ($result) {
+            DecisionLog::deleted('com_abandonware.case', DecisionLog::CASE_DELETE, $titles);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param object $record The case.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    protected function canEditState($record)
+    {
+        return parent::canEditState($record)
+            && $this->getCurrentUser()->authorise($this->stateAction, 'com_abandonware');
+    }
+
+    /**
+     * @param object $record The case.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    protected function canDelete($record)
+    {
+        return parent::canDelete($record)
+            && $this->getCurrentUser()->authorise('abandonware.resolve', 'com_abandonware');
+    }
+
+    /**
+     * The names of the cases, for the action log.
+     *
+     * @param array $pks The case ids.
+     *
+     * @return array<int, string>  Id => extension name.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function titles(array $pks): array
+    {
+        $pks = array_values(array_filter(ArrayHelper::toInteger($pks)));
+
+        if ($pks === []) {
+            return [];
+        }
+
+        $db = $this->getDatabase();
+
+        return $db->setQuery(
+            $db->getQuery(true)
+                ->select($db->quoteName(['id', 'extension_name']))
+                ->from($db->quoteName('#__jed_abandonware_cases'))
+                ->whereIn($db->quoteName('id'), $pks)
+        )->loadAssocList('id', 'extension_name') ?: [];
     }
 }

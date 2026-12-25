@@ -107,3 +107,4 @@ JLoader::registerNamespace('Jed\\Component\\Abandonware\\Administrator', dirname
 JLoader::registerNamespace('Jed\\Component\\Abandonware\\Site', dirname(JPATH_TESTS, 2) . '/src/components/com_abandonware/src');
 JLoader::registerNamespace('Jed\\Component\\Apps\\Administrator', dirname(JPATH_TESTS, 2) . '/src/administrator/components/com_apps/src');
 JLoader::registerNamespace('Jed\\Component\\Apps\\Site', dirname(JPATH_TESTS, 2) . '/src/components/com_apps/src');
+JLoader::registerNamespace('Jed\\Component\\Vel\\Administrator', dirname(JPATH_TESTS, 2) . '/src/administrator/components/com_vel/src');

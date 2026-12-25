@@ -17,7 +17,12 @@ namespace Jed\Component\Vel\Administrator\Enum;
 // phpcs:enable PSR1.Files.SideEffects
 
 /**
- * Who may read a message on the case page. `team` is internal; `all` is every participant.
+ * Who may read a message on the case page. `team` is internal; `all` is every reporter and
+ * vendor in the case.
+ *
+ * A participant of role `other` reads nothing: that role is what an unknown mail sender gets
+ * (ThreadResolver), and an address that merely wrote to the inbox citing a case reference has
+ * not been vetted by anybody.
  *
  * @since 4.0.0
  */
@@ -41,7 +46,7 @@ enum MessageVisibility: string
             self::TEAM     => $role === ParticipantRole::TEAM,
             self::REPORTER => \in_array($role, [ParticipantRole::TEAM, ParticipantRole::REPORTER], true),
             self::VENDOR   => \in_array($role, [ParticipantRole::TEAM, ParticipantRole::VENDOR], true),
-            self::ALL      => true,
+            self::ALL      => $role !== ParticipantRole::OTHER,
         };
     }
 

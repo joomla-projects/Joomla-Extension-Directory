@@ -87,7 +87,8 @@ return new class () implements ServiceProviderInterface {
                     $db,
                     $dockerRunner,
                     $claudeAuditor,
-                    JPATH_ADMINISTRATOR . '/components/com_jed/audit-workspace',
+                    // Outside the web root: the workspace holds the developer's unpacked source.
+                    AuditPipeline::defaultWorkspaceRoot(),
                     JPATH_ADMINISTRATOR . '/components/com_jed/reports',
                     900
                 );

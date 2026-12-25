@@ -26,7 +26,7 @@ final class DockerRunnerLimitsTest extends TestCase
     /**
      * @return string[] The command the runner handed to the process runner.
      */
-    private function commandUsed(): array
+    private function commandUsed(?string $containerUser = null): array
     {
         $captured = [];
         $process  = $this->createMock(ProcessRunner::class);
@@ -36,7 +36,7 @@ final class DockerRunnerLimitsTest extends TestCase
             return new ProcessResult(0, '', '');
         });
 
-        (new DockerRunner($process))->runAuditContainer('/in', '/out');
+        (new DockerRunner($process, containerUser: $containerUser))->runAuditContainer('/in', '/out');
 
         return $captured;
     }
@@ -84,5 +84,21 @@ final class DockerRunnerLimitsTest extends TestCase
         $toMegabytes = static fn (string $size): int => (int) $size * (str_ends_with($size, 'g') ? 1024 : 1);
 
         $this->assertLessThan($toMegabytes(DockerRunner::MEMORY), $toMegabytes(DockerRunner::WORK_SIZE));
+    }
+
+    public function testTheContainerRunsAsTheGivenUserSoItsFilesCanBeDeleted(): void
+    {
+        $command = $this->commandUsed('33:33');
+
+        $this->assertSame('33:33', $this->valueOf($command, '--user'));
+        $this->assertSame('jed-audit:latest', end($command), 'the image comes after all options');
+    }
+
+    public function testWithoutAKnownUserNoUserOptionIsPassed(): void
+    {
+        $command = $this->commandUsed('');
+
+        $this->assertNotContains('--user', $command);
+        $this->assertSame('jed-audit:latest', end($command));
     }
 }

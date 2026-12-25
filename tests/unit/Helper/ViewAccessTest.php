@@ -77,4 +77,74 @@ final class ViewAccessTest extends TestCase
 
         $this->addToAssertionCount(4);
     }
+
+    /**
+     * The layout is compared as the view renders it: after a `template:` prefix, without the
+     * characters HtmlView drops, in lower case.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function disguisedLayouts(): array
+    {
+        return [
+            'template prefix'     => ['_:compare', 'compare'],
+            'named template'      => ['atum:historylist', 'historylist'],
+            'second colon'        => ['_:deleted:x', 'deleted'],
+            'stripped characters' => ['com pare', 'compare'],
+            'upper case'          => ['HistoryList', 'historylist'],
+            'prefixed edit'       => ['_:edit', 'edit'],
+            'plain'               => ['edit', 'edit'],
+            'empty after prefix'  => ['_:', ''],
+        ];
+    }
+
+    /**
+     * @dataProvider disguisedLayouts
+     */
+    public function testTheLayoutIsNormalisedAsTheViewRendersIt(string $requested, string $rendered): void
+    {
+        $this->assertSame($rendered, ViewAccess::normaliseLayout($requested));
+    }
+
+    /**
+     * @dataProvider disguisedLayouts
+     */
+    public function testADisguisedLayoutGetsTheSameCheck(string $requested, string $rendered): void
+    {
+        $manager = $this->user(['core.manage']);
+        $editOwn = $this->user(['core.manage', 'core.edit.own']);
+
+        $this->assertSame(
+            ViewAccess::mayOpen($manager, 'com_jed', $rendered === '' ? 'default' : $rendered),
+            ViewAccess::mayOpen($manager, 'com_jed', $requested)
+        );
+        $this->assertSame(
+            ViewAccess::mayOpen($editOwn, 'com_jed', $rendered === '' ? 'default' : $rendered),
+            ViewAccess::mayOpen($editOwn, 'com_jed', $requested)
+        );
+    }
+
+    public function testModerationLayoutsBehindATemplatePrefixAreRefused(): void
+    {
+        foreach (['_:compare', '_:historylist', '_:deleted', 'x:compare'] as $layout) {
+            $this->assertFalse(ViewAccess::mayOpen($this->user(['core.manage', 'core.edit.own']), 'com_jed', $layout), $layout);
+            $this->assertTrue(ViewAccess::mayOpen($this->user(['core.edit']), 'com_jed', $layout), $layout);
+        }
+    }
+
+    public function testTheDefaultLayoutOfARecordViewNeedsTheRightToEdit(): void
+    {
+        $this->assertTrue(ViewAccess::mayOpen($this->user(['core.manage']), 'com_jed', 'default'));
+        $this->assertFalse(ViewAccess::mayOpen($this->user(['core.manage', 'core.edit.own']), 'com_jed', 'default', true));
+        $this->assertFalse(ViewAccess::mayOpen($this->user(['core.manage']), 'com_jed', '_:default', true));
+        $this->assertTrue(ViewAccess::mayOpen($this->user(['core.edit']), 'com_jed', 'default', true));
+    }
+
+    public function testEditFormsAndTheirPartsAreEditLayouts(): void
+    {
+        $this->assertTrue(ViewAccess::isEditLayout('edit'));
+        $this->assertTrue(ViewAccess::isEditLayout('edit_approve_body'));
+        $this->assertFalse(ViewAccess::isEditLayout('editor'));
+        $this->assertFalse(ViewAccess::isEditLayout('default'));
+    }
 }
