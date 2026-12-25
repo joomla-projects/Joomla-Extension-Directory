@@ -78,9 +78,57 @@ class ExtensionController extends FormController
 
         $result = parent::edit($key, $urlVar);
 
-        Factory::getApplication()->setUserState('com_jed.edit.extension.live_id', $editId);
+        // Only for an edit the framework allowed: ExtensionModel::save() files the next save
+        // against this id, so a refused edit must not leave it behind.
+        if ($result) {
+            Factory::getApplication()->setUserState('com_jed.edit.extension.live_id', $editId);
+        }
 
         return $result;
+    }
+
+    /**
+     * A save goes to the listing in `…extension.live_id` (see {@see edit()}), not to the id in the
+     * request, so the access check has to be about that listing too. The form posts no id, which
+     * on its own would make every save look like a new record and need only `core.create`.
+     *
+     * An existing listing needs `core.edit` and must have been opened for editing in this session.
+     *
+     * @param array  $data The data to save.
+     * @param string $key  The name of the key for the primary key.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    protected function allowSave($data, $key = 'id')
+    {
+        $liveId = (int) Factory::getApplication()->getUserState('com_jed.edit.extension.live_id', 0);
+
+        if ($liveId <= 0) {
+            return parent::allowSave($data, $key);
+        }
+
+        return $this->allowEdit([$key => $liveId], $key)
+            && $this->checkEditId($this->option . '.edit.' . $this->context, $liveId);
+    }
+
+    /**
+     * "Save & New" opens an empty form without going through {@see add()}: forget the listing
+     * just saved, or the new form's save would be filed against it.
+     *
+     * @param BaseDatabaseModel $model     The data model object.
+     * @param array             $validData The validated data.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    protected function postSaveHook(BaseDatabaseModel $model, $validData = [])
+    {
+        if ($this->getTask() === 'save2new') {
+            Factory::getApplication()->setUserState('com_jed.edit.extension.live_id', 0);
+        }
     }
 
     /**

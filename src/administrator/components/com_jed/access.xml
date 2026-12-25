@@ -36,7 +36,10 @@
 
         <!-- Moving a listing to a new owner without the current owner's confirmation (P1-04).
              The ordinary transfer is dual-confirmed between the two developers; this is the
-             override for when an owner is gone, and it is a JED team power. -->
+             override for when an owner is gone, and it is a JED team power. It is also what
+             makes a user staff for organisations (OrganisationService::isStaff()): adding
+             members to any organisation and choosing its primary contact moves its listings
+             just the same. -->
         <action name="jed.transfer.force" title="COM_JED_ACTION_TRANSFER_FORCE" description="COM_JED_ACTION_TRANSFER_FORCE_DESC"/>
 
         <!-- Audit results are never public (8.7). This is who may read them at all. -->

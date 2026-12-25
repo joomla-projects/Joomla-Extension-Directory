@@ -241,7 +241,9 @@ final class Vel extends CMSPlugin implements SubscriberInterface
 
     /**
      * Publish advisories in Ready whose disclosure date has passed - only when the option says
-     * so, which by default it does not.
+     * so, which by default it does not, and only those a holder of `vel.publish` declared ready
+     * and nobody changed since ({@see VelService::approvedForAutoPublish()}): the routine
+     * publishes on a publisher's behalf, not on its own.
      *
      * @param VelService $service The service.
      *
@@ -272,6 +274,12 @@ final class Vel extends CMSPlugin implements SubscriberInterface
         $done = 0;
 
         foreach ($ids as $id) {
+            if (!$service->approvedForAutoPublish((int) $id)) {
+                $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_EMBARGO_NOT_APPROVED', (int) $id), 'warning');
+
+                continue;
+            }
+
             try {
                 $service->transition((int) $id, AdvisoryState::PUBLISHED, 0);
                 $done++;

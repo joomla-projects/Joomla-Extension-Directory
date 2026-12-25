@@ -404,9 +404,19 @@ class TicketModel extends AdminModel
      * @since  4.0.0
      * @throws Exception
      */
-    public function save($data):bool
+    public function save($data): bool
     {
         $table = $this->getTable();
+
+        // What a ticket is about is set when it is opened (by the site form, the VEL bridge, the
+        // abandonware service, ...). It never changes through this form: the linked item decides
+        // which record's details the ticket shows.
+        $id = (int) ($data['id'] ?? 0);
+
+        if ($id > 0 && $table->load($id)) {
+            $data['linked_item_type'] = (int) $table->linked_item_type;
+            $data['linked_item_id']   = (int) $table->linked_item_id;
+        }
 
         if ($table->save($data) === true) {
             $this->id = $table->id;

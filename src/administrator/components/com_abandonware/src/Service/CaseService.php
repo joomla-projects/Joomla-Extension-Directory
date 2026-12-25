@@ -56,6 +56,20 @@ class CaseService
     public const DEFAULT_GRACE_DAYS = 30;
 
     /**
+     * The longest grace period a contact attempt can set, matching the configuration field.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const MAX_GRACE_DAYS = 365;
+
+    /**
+     * The free-text identity of a case's subject: what the public page prints about it.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const SUBJECT_FIELDS = ['extension_name', 'extension_version', 'extension_url', 'developer_name', 'identity_key'];
+
+    /**
      * @param DatabaseInterface $db The database driver.
      *
      * @since 4.0.0
@@ -422,7 +436,7 @@ class CaseService
      * @param int    $caseId    The case.
      * @param int    $actorId   Who is making the attempt.
      * @param string $note      What was said, or how contact was made outside the system.
-     * @param int    $graceDays Override for the configured grace period.
+     * @param int    $graceDays A longer grace period than the configured one; never shorter.
      *
      * @return bool  Whether a mail actually went out.
      *
@@ -448,7 +462,7 @@ class CaseService
             ));
         }
 
-        $graceDays = $graceDays > 0 ? $graceDays : $this->option('grace_days', self::DEFAULT_GRACE_DAYS);
+        $graceDays = self::effectiveGraceDays($graceDays, $this->option('grace_days', self::DEFAULT_GRACE_DAYS));
         $now       = Factory::getDate();
         $until     = Factory::getDate('now +' . $graceDays . ' days')->toSql();
         $nowSql    = $now->toSql();
@@ -643,6 +657,51 @@ class CaseService
         }
 
         return \count($ids ?: []);
+    }
+
+    /**
+     * The grace period a contact attempt actually gets.
+     *
+     * The configured `grace_days` is the floor: a request may give the developer longer, never
+     * less. The upper bound is the same 365 days the configuration field allows.
+     *
+     * @param int $requested  The number of days asked for; 0 or less means "the configured value".
+     * @param int $configured The configured grace period.
+     *
+     * @return int
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function effectiveGraceDays(int $requested, int $configured): int
+    {
+        $floor = min(self::MAX_GRACE_DAYS, max(1, $configured));
+
+        return min(self::MAX_GRACE_DAYS, max($floor, $requested));
+    }
+
+    /**
+     * Whether the subject of a case - the listing and the identity tuple - is fixed.
+     *
+     * From the moment the owner is contacted, the contact attempt, the grace period and any public
+     * marker belong to the subject as it stood then, so it can no longer be edited.
+     *
+     * @param object $case The case row (needs `status` and `contact_time`).
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function subjectIsLocked(object $case): bool
+    {
+        if (!empty($case->contact_time) && !str_starts_with((string) $case->contact_time, '0000')) {
+            return true;
+        }
+
+        return !\in_array(
+            (string) ($case->status ?? ''),
+            [CaseStatus::RECEIVED->value, CaseStatus::REVIEWING->value],
+            true
+        );
     }
 
     /**
