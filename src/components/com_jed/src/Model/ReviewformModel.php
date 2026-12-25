@@ -148,12 +148,14 @@ class ReviewformModel extends FormModel
         /* @var $app \Joomla\CMS\Application\SiteApplication */
         $app = Factory::getApplication();
 
-        // Load state from the request userState on edit or from the passed variable on default
+        // Load state from the request userState on edit or from the passed variable on default.
+        // Its own key: com_jed.edit.extension.id is the listing held by the extension form, and
+        // opening a review form must not change which listing that form saves to.
         if (Factory::getApplication()->input->get('layout') == 'edit') {
-            $id = Factory::getApplication()->getUserState('com_jed.edit.extension.id');
+            $id = Factory::getApplication()->getUserState('com_jed.edit.reviewform.extension_id');
         } else {
             $id = Factory::getApplication()->input->get('id');
-            Factory::getApplication()->setUserState('com_jed.edit.extension.id', $id);
+            Factory::getApplication()->setUserState('com_jed.edit.reviewform.extension_id', $id);
         }
 
         $this->setState('extension.id', $id);

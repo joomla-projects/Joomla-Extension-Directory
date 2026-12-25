@@ -52,7 +52,7 @@ if (!$isLoggedIn) {
 <div class="extension-edit front-end-edit">
 
     <form id="form-extension" name="adminForm" class="form-validate"
-          action="<?php echo Route::_('index.php?option=com_jed&task=extensionform.save'); ?>"
+          action="<?php echo Route::_('index.php?option=com_jed&task=extensionform.save&id=' . (int) $this->item->extension_id); ?>"
           method="post" enctype="multipart/form-data">
 
         <div class="main-card">

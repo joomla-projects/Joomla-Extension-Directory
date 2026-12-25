@@ -524,12 +524,18 @@ class ExtensionformModel extends FormModel
     public function save(array $data): bool
     {
         $app         = Factory::getApplication();
-        $id          = $app->getUserState('com_jed.edit.extension.id');
-        $extensionId = (int) ($data['id'] ?? $this->getState('extension.id', $id));
-        $extensionId = $id;
+        $extensionId = (int) $app->getUserState('com_jed.edit.extension.id');
 
         if (!$extensionId) {
             throw new Exception(Text::_('COM_JED_EXTENSION_ID_MISSING'), 400);
+        }
+
+        // The listing is the one held in the session since the edit started; the form also
+        // posts the id it was opened for. If the two differ, the held id was changed in the
+        // meantime (another tab, another edit link) and saving would write this form's content
+        // onto a different listing - refuse instead.
+        if ((int) ($data['id'] ?? 0) !== $extensionId) {
+            throw new Exception(Text::_('COM_JED_EXTENSION_EDIT_ID_MISMATCH'), 409);
         }
 
         // Owning or maintaining the listing (P1-03) says *which* listings this person may touch;
