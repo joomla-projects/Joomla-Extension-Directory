@@ -165,8 +165,10 @@ $badges = static function (array $counts): string {
                                     <?php else : ?>
                                         <?php
                                         // JED Checker's own rendering of its own findings: the
-                                        // locations, the lines and the code it quotes.
-                                        echo $rule['html'];
+                                        // locations, the lines and the code it quotes. The code
+                                        // comes from the developer's package, so the markup goes
+                                        // through a strict allowlist.
+                                        echo JedHelper::filterHtml((string) $rule['html'], true);
                                         ?>
                                     <?php endif; ?>
                                 </div>
