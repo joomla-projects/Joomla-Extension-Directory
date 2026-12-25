@@ -94,7 +94,18 @@ class AdvisoryModel extends AdminModel
      */
     public function getForm($data = [], $loadData = true)
     {
-        return $this->loadForm('com_vel.advisory', 'advisory', ['control' => 'jform', 'load_data' => $loadData]) ?: false;
+        $form = $this->loadForm('com_vel.advisory', 'advisory', ['control' => 'jform', 'load_data' => $loadData]);
+
+        if (!$form) {
+            return false;
+        }
+
+        // Only a publisher sets the disclosure date; save() ignores it from anybody else.
+        if (!Factory::getApplication()->getIdentity()->authorise('vel.publish', 'com_vel')) {
+            $form->setFieldAttribute('date_public', 'readonly', 'true');
+        }
+
+        return $form;
     }
 
     /**
@@ -226,6 +237,12 @@ class AdvisoryModel extends AdminModel
             unset($data[$owned]);
         }
 
+        // The disclosure date is when the advisory goes public - by hand, and by the auto-publish
+        // routine when that is switched on. Setting it is a publishing decision.
+        if (!Factory::getApplication()->getIdentity()->authorise('vel.publish', 'com_vel')) {
+            unset($data['date_public']);
+        }
+
         $db     = $this->getDatabase();
         $bridge = new JedBridge($db);
 
@@ -339,6 +356,7 @@ class AdvisoryModel extends AdminModel
 
         $service->setStatus($id, $status, $override, $actor);
         $service->touchPublished($id, $actor);
+        $service->touchReady($id, $actor);
 
         return true;
     }
