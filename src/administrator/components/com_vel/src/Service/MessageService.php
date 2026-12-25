@@ -80,6 +80,10 @@ class MessageService
      * @return array{participant: object, token: ?string}  The row and, when newly created or
      *                                                       re-keyed, the plain token to mail.
      *
+     * @throws \DomainException  The address is already in the case in another role: a reporter
+     *                           named as the vendor contact, say. The existing participant is
+     *                           left as it is (no new role, no new token).
+     *
      * @since 4.0.0
      */
     public function ensureParticipant(?int $advisoryId, ?int $reportId, ParticipantRole $role, string $name, string $email, ?int $userId = null, bool $notify = true): array
@@ -100,6 +104,10 @@ class MessageService
         $existing = $this->db->setQuery($query, 0, 1)->loadObject();
 
         if ($existing !== null) {
+            if (self::roleConflicts((string) $existing->role, $role)) {
+                throw new \DomainException(\sprintf('Participant %d is in the case as %s, not as %s.', (int) $existing->id, (string) $existing->role, $role->value));
+            }
+
             $token = null;
 
             // An "other" participant is an address that wrote in on its own (ThreadResolver) and
@@ -144,28 +152,23 @@ class MessageService
     }
 
     /**
-     * Give a participant a role and switch their notifications on.
+     * Whether an existing participant may not be used in the role asked for. The e-mail address
+     * is the identity key within a case, so handing a reporter's row out as a vendor (or the
+     * other way round) would mail that person the other role's case link and replace their own.
+     * An "other" participant (an address that wrote in on its own) is not a conflict.
      *
-     * @param int             $participantId The participant.
-     * @param ParticipantRole $role          The new role.
+     * @param string          $existingRole The role stored on the participant.
+     * @param ParticipantRole $wanted       The role the caller needs.
      *
-     * @return void
+     * @return bool
      *
      * @since __DEPLOY_VERSION__
      */
-    private function promote(int $participantId, ParticipantRole $role): void
+    public static function roleConflicts(string $existingRole, ParticipantRole $wanted): bool
     {
-        $value = $role->value;
+        $existing = ParticipantRole::tryFrom($existingRole) ?? ParticipantRole::OTHER;
 
-        $this->db->setQuery(
-            $this->db->getQuery(true)
-                ->update($this->db->quoteName('#__vel_participants'))
-                ->set($this->db->quoteName('role') . ' = :role')
-                ->set($this->db->quoteName('notify') . ' = 1')
-                ->where($this->db->quoteName('id') . ' = :id')
-                ->bind(':role', $value)
-                ->bind(':id', $participantId, ParameterType::INTEGER)
-        )->execute();
+        return $existing !== $wanted && $existing !== ParticipantRole::OTHER;
     }
 
     /**
