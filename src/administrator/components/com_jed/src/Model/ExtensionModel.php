@@ -151,13 +151,19 @@ class ExtensionModel extends AdminModel
 
         // The owning organisation (PRD-09) from the live row: ownership is the listing's, and may
         // have changed by transfer since this revision was written.
-        $item->organisation_id = (int) $db->setQuery(
+        $live = $db->setQuery(
             $db->getQuery(true)
-                ->select($db->quoteName('organisation_id'))
+                ->select($db->quoteName(['organisation_id', 'internal_download_url']))
                 ->from($db->quoteName('#__jed_extensions'))
                 ->where($db->quoteName('id') . ' = :eid')
                 ->bind(':eid', $mapId, ParameterType::INTEGER)
-        )->loadResult();
+        )->loadObject();
+        $item->organisation_id = (int) ($live->organisation_id ?? 0);
+
+        // The JED's own package copy is kept on the live row only (see save() and approve()).
+        if ($live !== null) {
+            $item->internal_download_url = (string) $live->internal_download_url;
+        }
 
         // Pre-fill the "tags" field with the live extension's current Joomla tags - tags live on
         // #__jed_extensions, not the history table, see ExtensionUtilities::storeTags().
@@ -292,8 +298,13 @@ class ExtensionModel extends AdminModel
         // forced, TransferService), which writes the live row directly. A revision carries the
         // owner it was saved under, so promoting it would hand a listing back to its previous
         // owner whenever a revision written before a transfer was approved after it.
+        //
+        // `internal_download_url` (the JED's own copy of the package, which the JED Checker
+        // prefers over the public download) is the team's: ExtensionModel::save() writes it to
+        // the live row directly, so a revision never carries it to the live row.
         unset(
             $liveData['owner'],
+            $liveData['internal_download_url'],
             $liveData['organisation_id'],
             $liveData['state'],
             $liveData['parent_confirmed'],
@@ -1330,6 +1341,20 @@ class ExtensionModel extends AdminModel
 
         // The live row is intentionally NOT advanced here: every save is a pending
         // review, only ExtensionModel::approve() writes to #__jed_extensions.
+        // The one exception is the JED's own package copy, which only the team sets (here) and
+        // which approve() never takes from a revision.
+        if (\array_key_exists('internal_download_url', $data)) {
+            $internalUrl = (string) $data['internal_download_url'];
+
+            $db->setQuery(
+                $db->getQuery(true)
+                    ->update($db->quoteName('#__jed_extensions'))
+                    ->set($db->quoteName('internal_download_url') . ' = :url')
+                    ->where($db->quoteName('id') . ' = :eid')
+                    ->bind(':url', $internalUrl)
+                    ->bind(':eid', $extensionId, ParameterType::INTEGER)
+            )->execute();
+        }
 
         // deleteImages/deleteFiles are plain checkboxes, not declared form fields, so they were
         // stripped by Form::filter() in AdminModel::validate() before $data reached us here.
