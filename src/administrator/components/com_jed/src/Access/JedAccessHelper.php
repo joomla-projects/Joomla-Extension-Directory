@@ -16,6 +16,7 @@ namespace Jed\Component\Jed\Administrator\Access;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\User\User;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use RuntimeException;
@@ -119,6 +120,42 @@ final class JedAccessHelper
         }
 
         throw new RuntimeException(Text::_($privilege->deniedMessage()));
+    }
+
+    /**
+     * Whether one account may make access decisions (ban, privileges, trust) about another.
+     *
+     * `jed.user.ban` is for dealing with problematic users, not with the people who run the
+     * directory. So the stronger the target's rights, the stronger the actor's must be:
+     *
+     *  - a Super User (`core.admin` on the root) only by another Super User;
+     *  - JED staff - anyone who may open the JED backend (`core.manage` on com_jed) - only by
+     *    somebody who administers com_jed (`core.admin` on com_jed).
+     *
+     * Everybody else may be decided about by any holder of `jed.user.ban`, which the caller checks.
+     *
+     * @param User $actor  Who decides.
+     * @param User $target Whose access is decided about.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function mayDecideAbout(User $actor, User $target): bool
+    {
+        if ((int) $target->id <= 0) {
+            return true;
+        }
+
+        if ($target->authorise('core.admin') && !$actor->authorise('core.admin')) {
+            return false;
+        }
+
+        if ($target->authorise('core.manage', 'com_jed') && !$actor->authorise('core.admin', 'com_jed')) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

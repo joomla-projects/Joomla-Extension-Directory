@@ -7,9 +7,20 @@
 				type="number"
 				label="PLG_TASK_VEL_LABEL_BATCH_SIZE"
 				description="PLG_TASK_VEL_MAILFETCH_BATCH_SIZE_DESC"
-				default="50"
+				default="25"
 				min="1"
-				max="500"
+				max="100"
+				step="1"
+				filter="int"
+			/>
+			<field
+				name="time_budget"
+				type="number"
+				label="PLG_TASK_VEL_LABEL_TIME_BUDGET"
+				description="PLG_TASK_VEL_LABEL_TIME_BUDGET_DESC"
+				default="15"
+				min="5"
+				max="300"
 				step="1"
 				filter="int"
 			/>

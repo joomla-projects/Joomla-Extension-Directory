@@ -9,6 +9,7 @@
 
 namespace Jed\Tests\Unit\Privacy;
 
+use Jed\Component\Jed\Administrator\Privacy\AbandonwarePrivacyService;
 use Jed\Component\Jed\Administrator\Privacy\PrivacyDeterminations;
 use Jed\Component\Jed\Administrator\Privacy\PrivacyRemovalService;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +48,54 @@ final class PrivacyDeterminationsTest extends TestCase
             PrivacyDeterminations::allTables(),
             'com_jed'
         );
+    }
+
+    /**
+     * Every table com_abandonware installs has a determination too; its reporters are people.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function testEveryAbandonwareTableHasADetermination(): void
+    {
+        $this->assertSameTables(
+            $this->tablesIn(self::ROOT . '/src/administrator/components/com_abandonware/sql/install.mysql.utf8.sql'),
+            array_keys(PrivacyDeterminations::ABANDONWARE),
+            'com_abandonware'
+        );
+
+        $strings = (string) file_get_contents(self::ROOT . '/src/administrator/components/com_jed/language/en-GB/com_jed.ini');
+
+        foreach (PrivacyDeterminations::ABANDONWARE as $table => $determination) {
+            $this->assertContains($determination['handling'], [PrivacyDeterminations::ANONYMISE, PrivacyDeterminations::DELETE, PrivacyDeterminations::RETAIN, PrivacyDeterminations::CONDITIONAL], $table . ' states an unknown handling.');
+            $this->assertStringContainsString($determination['reason'] . '=', $strings, $determination['reason'] . ' has no wording in com_jed.ini.');
+        }
+    }
+
+    /**
+     * Every column that identifies an abandonware reporter is cleared on removal, and every
+     * account column of a case exists.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function testAbandonwareRemovalCoversTheReporterColumns(): void
+    {
+        $schema = (string) file_get_contents(self::ROOT . '/src/administrator/components/com_abandonware/sql/install.mysql.utf8.sql');
+
+        preg_match_all('/^\s*`(reporter_[a-z_]+)`/m', $schema, $reporterColumns);
+
+        $this->assertNotEmpty($reporterColumns[1]);
+
+        foreach ($reporterColumns[1] as $column) {
+            $this->assertArrayHasKey($column, AbandonwarePrivacyService::ANONYMISED_REPORTER, $column . ' is not cleared on removal.');
+        }
+
+        foreach (array_keys(AbandonwarePrivacyService::CASE_ACCOUNT_COLUMNS) as $column) {
+            $this->assertMatchesRegularExpression('/^\s*`' . $column . '`/m', $schema, $column . ' is not a column of the abandonware tables.');
+        }
     }
 
     /**

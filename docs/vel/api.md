@@ -61,5 +61,20 @@ and adjusts the field names byte for byte.
 ## Inbound webhook (optional)
 
 `POST /vulnerable-extensions?task=inbound.receive` with the JSON shape in
-`Mail/WebhookReceiver.php` and header `X-VEL-Signature: sha256=<HMAC of the raw body with the
-configured secret>`. Only when the inbound mode is *Provider webhook*.
+`Mail/WebhookReceiver.php`. Only when the inbound mode is *Provider webhook*.
+
+The sender signs every post with the configured secret and sends two headers:
+
+```
+X-VEL-Timestamp: <current Unix time in seconds>
+X-VEL-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<raw body>" with the secret>
+```
+
+For example, in PHP: `'sha256=' . hash_hmac('sha256', $timestamp . '.' . $body, $secret)`.
+A post whose timestamp is more than 5 minutes away from the server's clock is refused with
+`401 {"error":"stale_timestamp"}`, so the sender's clock must be correct (NTP). A post without
+`X-VEL-Timestamp` is refused with `401 {"error":"missing_timestamp"}`.
+
+Senders configured before this scheme sign the raw body alone (no timestamp). Such posts are
+accepted only while the option *Accept legacy signatures* is on. Switch it on for the change-over,
+update the sender, then switch it off: a body-only signature can be replayed.

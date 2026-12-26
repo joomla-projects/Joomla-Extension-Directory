@@ -163,7 +163,7 @@ $wa->useStyle('com_jed.list');
                         <?php echo $item->id; ?>
                     </td>
                     <td>
-                        <?php echo $item->extension_id; ?>
+                        <?php echo $this->escape($item->extension_id); ?>
                     </td>
                     <td>
                         <?php $canCheckin = $this->getCurrentUser()->authorise('core.manage', 'com_jed.' . $item->id) || $item->checked_out == $this->getCurrentUser()->id; ?>
@@ -227,13 +227,13 @@ $wa->useStyle('com_jed.list');
                         <?php echo $this->escape($item->used_for); ?>
                     </td>
                     <td>
-                        <?php echo $item->state; ?>
+                        <?php echo (int) $item->state; ?>
                     </td>
                     <td>
-                        <?php echo $item->created_on; ?>
+                        <?php echo $this->escape($item->created_on); ?>
                     </td>
                     <td>
-                                <?php echo $this->getCurrentUser()->name; ?>
+                                <?php echo $this->escape($this->getCurrentUser()->name); ?>
                     </td>
                     <?php if ($canEdit || $canDelete) : ?>
                         <td class="center">

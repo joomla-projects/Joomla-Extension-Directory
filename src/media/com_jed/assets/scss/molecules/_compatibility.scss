@@ -4,10 +4,20 @@
 
 .compatibility-wrapper {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
   color: $dark-lightest;
+}
+
+.compatibility-wrapper .joomla-version-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 [class^="compatible-with"]:not(:first-child) {

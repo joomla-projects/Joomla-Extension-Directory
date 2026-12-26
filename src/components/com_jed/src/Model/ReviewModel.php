@@ -139,7 +139,9 @@ class ReviewModel extends ItemModel
             throw new Exception(Text::_('COM_JED_ITEM_NOT_LOADED'), 404);
         }
 
-        if (JedHelper::isAdminOrSuperUser() || (int) $table->created_by === (int) Factory::getApplication()->getIdentity()->id) {
+        $user = Factory::getApplication()->getIdentity();
+
+        if ($user->authorise('core.delete', 'com_jed') || (int) $table->created_by === (int) $user->id) {
             return $table->delete($id);
         }
         throw new Exception(Text::_("JERROR_ALERTNOAUTHOR"), 401);
@@ -179,7 +181,9 @@ class ReviewModel extends ItemModel
             throw new Exception(Text::_('COM_JED_ITEM_NOT_LOADED'), 404);
         }
 
-        if ((int) $table->created_by !== (int) Factory::getApplication()->getIdentity()->id && !JedHelper::isAdminOrSuperUser()) {
+        $user = Factory::getApplication()->getIdentity();
+
+        if ((int) $table->created_by !== (int) $user->id && !$user->authorise('core.edit.state', 'com_jed')) {
             throw new Exception(Text::_("JERROR_ALERTNOAUTHOR"), 401);
         }
 
@@ -206,7 +210,7 @@ class ReviewModel extends ItemModel
             throw new Exception(Text::_('COM_JED_ITEM_NOT_LOADED'), 404);
         }
 
-        if (!JedHelper::isOwnerOrMaintainer((int) $table->extension_id) && !JedHelper::isAdminOrSuperUser()) {
+        if (!JedHelper::isOwnerOrMaintainer((int) $table->extension_id) && !Factory::getApplication()->getIdentity()->authorise('core.edit.state', 'com_jed')) {
             throw new Exception(Text::_("JERROR_ALERTNOAUTHOR"), 401);
         }
 
@@ -288,7 +292,7 @@ class ReviewModel extends ItemModel
 
             // Attempt to load the row.
             if ($table && $table->load($pk)) {
-                if (empty($result) || JedHelper::isAdminOrSuperUser()) {
+                if (empty($result) || Factory::getApplication()->getIdentity()->authorise('core.edit', 'com_jed')) {
                     // Moderated, or the current user wrote it. Previously "filter.published" was
                     // only set for users without core.edit, so staff could open any unpublished
                     // review on the public site.

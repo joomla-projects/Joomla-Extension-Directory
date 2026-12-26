@@ -3,6 +3,11 @@
  * so template updates leave it alone.
  */
 
+.footer .soc li a,
+.footer .soc li svg {
+  color: var(--joomla-footer-color);
+}
+
 /*
  * Joomla's form validator (media/system/js/fields/validate.js) marks an invalid field and its
  * label with .invalid and adds a .form-control-feedback message to the label. Show them like

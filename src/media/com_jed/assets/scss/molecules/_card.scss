@@ -39,6 +39,11 @@
   color: $dark-lightest;
 }
 
+.card__signals {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
 /* Description */
 .card__description {
   position: relative;
