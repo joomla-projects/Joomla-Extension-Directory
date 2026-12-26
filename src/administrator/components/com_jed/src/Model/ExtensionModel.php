@@ -30,7 +30,9 @@ use Jed\Component\Jed\Site\Helper\JedHelper as SiteJedHelper;
 use Jed\Component\Jed\Site\Helper\JedscoreHelper;
 use Joomla\CMS\Date\Date;
 use Joomla\CMS\Event\Model\AfterChangeStateEvent;
+use Joomla\CMS\Event\Model\AfterDeleteEvent;
 use Joomla\CMS\Event\Model\AfterSaveEvent;
+use Joomla\CMS\Event\Model\BeforeDeleteEvent;
 use Jed\Component\Jed\Administrator\Organisation\MembershipState;
 use Jed\Component\Jed\Administrator\Organisation\OrganisationAccess;
 use Jed\Component\Jed\Administrator\Organisation\OrganisationService;
@@ -721,6 +723,85 @@ class ExtensionModel extends AdminModel
         );
 
         return true;
+    }
+
+    /**
+     * Permanently delete listings ("Empty trash" in the Extensions list).
+     *
+     * The ids are `#__jed_extensions` ids. AdminModel::delete() would hand them to getTable(),
+     * which is the history table here (see {@see getTable()}), and so delete whichever revisions -
+     * of any listing - happened to have those ids. This works on the live row instead, like
+     * {@see publish()}; the database removes the listing's revisions, categories, images, files,
+     * reviews and other dependent rows with it (ON DELETE CASCADE).
+     *
+     * Only trashed listings are deleted (see {@see canDelete()}); the rest are skipped.
+     *
+     * @param array|int $pks The extension id(s) to delete.
+     *
+     * @return bool
+     *
+     * @throws Exception If the underlying table fails to delete.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function delete(&$pks)
+    {
+        $pks        = ArrayHelper::toInteger((array) $pks);
+        $table      = $this->getTable('Extension');
+        $dispatcher = $this->getDispatcher();
+        $context    = $this->option . '.' . $this->name;
+
+        $table->setUseExceptions(true);
+        PluginHelper::importPlugin($this->events_map['delete'], null, true, $dispatcher);
+
+        foreach ($pks as $i => $pk) {
+            $table->reset();
+
+            if (!$table->load($pk) || !$this->canDelete($table)) {
+                unset($pks[$i]);
+                Log::add(Text::_('JLIB_APPLICATION_ERROR_DELETE_NOT_PERMITTED'), Log::WARNING, 'jerror');
+
+                continue;
+            }
+
+            $result = $dispatcher->dispatch(
+                $this->event_before_delete,
+                new BeforeDeleteEvent($this->event_before_delete, ['context' => $context, 'subject' => $table])
+            )->getArgument('result', []);
+
+            // A plugin refused: skip this listing, like one the user may not delete.
+            if (\in_array(false, $result, true)) {
+                unset($pks[$i]);
+                Log::add(Text::_('JLIB_APPLICATION_ERROR_DELETE_NOT_PERMITTED'), Log::WARNING, 'jerror');
+
+                continue;
+            }
+
+            $table->delete($pk);
+
+            $dispatcher->dispatch(
+                $this->event_after_delete,
+                new AfterDeleteEvent($this->event_after_delete, ['context' => $context, 'subject' => $table])
+            );
+        }
+
+        $this->cleanCache();
+
+        return true;
+    }
+
+    /**
+     * Only a trashed listing may be deleted for good, and only with `core.delete`.
+     *
+     * @param object $record The live `#__jed_extensions` row.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    protected function canDelete($record)
+    {
+        return (int) ($record->state ?? 0) === -2 && parent::canDelete($record);
     }
 
     /**
