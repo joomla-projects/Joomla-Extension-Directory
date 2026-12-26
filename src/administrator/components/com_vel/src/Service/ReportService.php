@@ -440,6 +440,25 @@ class ReportService
      */
     public function purgeUnverified(): int
     {
+        $ids = $this->unverifiedToPurge();
+
+        foreach ($ids as $id) {
+            $this->delete($id);
+        }
+
+        return \count($ids);
+    }
+
+    /**
+     * The guest reports that were never confirmed and are old enough to purge, lowest id first,
+     * so the scheduled task can delete them a portion at a time with {@see self::delete()}.
+     *
+     * @return int[]  Report ids.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function unverifiedToPurge(): array
+    {
         $days      = max(1, (int) $this->option('unverified_purge_days', 7));
         $before    = Factory::getDate('now -' . $days . ' days')->toSql();
         $verifying = ReportState::VERIFYING->value;
@@ -452,13 +471,10 @@ class ReportService
                 ->where($this->db->quoteName('created') . ' < :before')
                 ->bind(':state', $verifying)
                 ->bind(':before', $before)
+                ->order($this->db->quoteName('id') . ' ASC')
         )->loadColumn() ?: [];
 
-        foreach ($ids as $id) {
-            $this->delete((int) $id);
-        }
-
-        return \count($ids);
+        return array_map('intval', $ids);
     }
 
     /**
