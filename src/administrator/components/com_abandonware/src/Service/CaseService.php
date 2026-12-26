@@ -56,6 +56,20 @@ class CaseService
     public const DEFAULT_GRACE_DAYS = 30;
 
     /**
+     * The longest grace period a contact attempt can set, matching the configuration field.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const MAX_GRACE_DAYS = 365;
+
+    /**
+     * The free-text identity of a case's subject: what the public page prints about it.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const SUBJECT_FIELDS = ['extension_name', 'extension_version', 'extension_url', 'developer_name', 'identity_key'];
+
+    /**
      * @param DatabaseInterface $db The database driver.
      *
      * @since 4.0.0
@@ -130,6 +144,110 @@ class CaseService
                 ->where($this->db->quoteName('open_extension_id') . ' = :eid')
                 ->bind(':eid', $extensionId, ParameterType::INTEGER)
         )->loadObject() ?: null;
+    }
+
+    /**
+     * The open case about the same unlisted extension, if there is one.
+     *
+     * Unlisted cases have no `extension_id`, so the unique key that keeps one open case per listing
+     * does not apply to them. Without this, every report about the same unlisted extension opened
+     * another case and another ticket.
+     *
+     * @param array<string, string> $tuple name, version, url, developer_name.
+     *
+     * @return object|null
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function findOpenUnlistedCase(array $tuple): ?object
+    {
+        if (self::normaliseName((string) ($tuple['name'] ?? '')) === '' && self::normaliseUrl((string) ($tuple['url'] ?? '')) === '') {
+            return null;
+        }
+
+        $open = array_map(static fn (CaseStatus $status): string => $status->value, CaseStatus::open());
+
+        $candidates = $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->select($this->db->quoteName(['id', 'extension_name', 'extension_url']))
+                ->from($this->db->quoteName('#__jed_abandonware_cases'))
+                ->where($this->db->quoteName('extension_id') . ' IS NULL')
+                ->whereIn($this->db->quoteName('status'), $open, ParameterType::STRING)
+                ->order($this->db->quoteName('id') . ' ASC')
+        )->loadObjectList() ?: [];
+
+        foreach ($candidates as $candidate) {
+            $same = self::sameUnlistedSubject(
+                ['name' => (string) $candidate->extension_name, 'url' => (string) $candidate->extension_url],
+                $tuple
+            );
+
+            if ($same) {
+                return $this->load((int) $candidate->id);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether two descriptions of an unlisted extension are about the same thing.
+     *
+     * When both give a URL, the URLs decide; otherwise the names do. Both are compared normalised.
+     *
+     * @param array<string, string> $a name and url.
+     * @param array<string, string> $b name and url.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function sameUnlistedSubject(array $a, array $b): bool
+    {
+        $urlA = self::normaliseUrl((string) ($a['url'] ?? ''));
+        $urlB = self::normaliseUrl((string) ($b['url'] ?? ''));
+
+        if ($urlA !== '' && $urlB !== '') {
+            return $urlA === $urlB;
+        }
+
+        $nameA = self::normaliseName((string) ($a['name'] ?? ''));
+
+        return $nameA !== '' && $nameA === self::normaliseName((string) ($b['name'] ?? ''));
+    }
+
+    /**
+     * An extension name reduced for comparison: lower case, single spaces, no surrounding space.
+     *
+     * @param string $name The name.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function normaliseName(string $name): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', mb_strtolower($name)));
+    }
+
+    /**
+     * A URL reduced for comparison: no scheme, no `www.`, no query or fragment, no trailing slash,
+     * lower case.
+     *
+     * @param string $url The URL.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function normaliseUrl(string $url): string
+    {
+        $url = mb_strtolower(trim($url));
+        $url = (string) preg_replace('#^[a-z][a-z0-9+.\-]*://#', '', $url);
+        $url = (string) preg_replace('#^www\.#', '', $url);
+        $url = (string) preg_replace('/[?#].*$/s', '', $url);
+
+        return rtrim($url, '/');
     }
 
     /**
@@ -422,7 +540,7 @@ class CaseService
      * @param int    $caseId    The case.
      * @param int    $actorId   Who is making the attempt.
      * @param string $note      What was said, or how contact was made outside the system.
-     * @param int    $graceDays Override for the configured grace period.
+     * @param int    $graceDays A longer grace period than the configured one; never shorter.
      *
      * @return bool  Whether a mail actually went out.
      *
@@ -448,7 +566,7 @@ class CaseService
             ));
         }
 
-        $graceDays = $graceDays > 0 ? $graceDays : $this->option('grace_days', self::DEFAULT_GRACE_DAYS);
+        $graceDays = self::effectiveGraceDays($graceDays, $this->option('grace_days', self::DEFAULT_GRACE_DAYS));
         $now       = Factory::getDate();
         $until     = Factory::getDate('now +' . $graceDays . ' days')->toSql();
         $nowSql    = $now->toSql();
@@ -643,6 +761,51 @@ class CaseService
         }
 
         return \count($ids ?: []);
+    }
+
+    /**
+     * The grace period a contact attempt actually gets.
+     *
+     * The configured `grace_days` is the floor: a request may give the developer longer, never
+     * less. The upper bound is the same 365 days the configuration field allows.
+     *
+     * @param int $requested  The number of days asked for; 0 or less means "the configured value".
+     * @param int $configured The configured grace period.
+     *
+     * @return int
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function effectiveGraceDays(int $requested, int $configured): int
+    {
+        $floor = min(self::MAX_GRACE_DAYS, max(1, $configured));
+
+        return min(self::MAX_GRACE_DAYS, max($floor, $requested));
+    }
+
+    /**
+     * Whether the subject of a case - the listing and the identity tuple - is fixed.
+     *
+     * From the moment the owner is contacted, the contact attempt, the grace period and any public
+     * marker belong to the subject as it stood then, so it can no longer be edited.
+     *
+     * @param object $case The case row (needs `status` and `contact_time`).
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function subjectIsLocked(object $case): bool
+    {
+        if (!empty($case->contact_time) && !str_starts_with((string) $case->contact_time, '0000')) {
+            return true;
+        }
+
+        return !\in_array(
+            (string) ($case->status ?? ''),
+            [CaseStatus::RECEIVED->value, CaseStatus::REVIEWING->value],
+            true
+        );
     }
 
     /**

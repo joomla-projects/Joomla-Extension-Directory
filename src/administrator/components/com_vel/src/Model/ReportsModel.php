@@ -18,6 +18,7 @@ namespace Jed\Component\Vel\Administrator\Model;
 
 use Exception;
 use Jed\Component\Vel\Administrator\Enum\ReportState;
+use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\Database\ParameterType;
 use Joomla\Database\QueryInterface;
@@ -136,15 +137,24 @@ class ReportsModel extends ListModel
                 $id = (int) $m[1];
                 $query->where($db->quoteName('a.id') . ' = :id')->bind(':id', $id, ParameterType::INTEGER);
             } else {
-                $like = '%' . str_replace(' ', '%', trim($search)) . '%';
-                $query->where(
-                    '(' . $db->quoteName('a.extension_name') . ' LIKE :s1'
-                    . ' OR ' . $db->quoteName('a.reporter_name') . ' LIKE :s2'
-                    . ' OR ' . $db->quoteName('a.reporter_email') . ' LIKE :s3'
-                    . ' OR ' . $db->quoteName('a.developer_name') . ' LIKE :s4'
-                    . ' OR ' . $db->quoteName('a.tracking_reference') . ' LIKE :s5)'
-                )
-                    ->bind(':s1', $like)->bind(':s2', $like)->bind(':s3', $like)->bind(':s4', $like)->bind(':s5', $like);
+                $like    = '%' . str_replace(' ', '%', trim($search)) . '%';
+                $columns = ['a.extension_name', 'a.developer_name', 'a.tracking_reference'];
+
+                // Matching on the reporter's name or address would tell somebody who may not see
+                // reporter identities (the template hides them) who filed which report.
+                if (Factory::getApplication()->getIdentity()->authorise('vel.communicate', 'com_vel')) {
+                    $columns[] = 'a.reporter_name';
+                    $columns[] = 'a.reporter_email';
+                }
+
+                $conditions = [];
+
+                foreach ($columns as $i => $column) {
+                    $conditions[] = $db->quoteName($column) . ' LIKE :s' . $i;
+                    $query->bind(':s' . $i, $like);
+                }
+
+                $query->where('(' . implode(' OR ', $conditions) . ')');
             }
         }
 

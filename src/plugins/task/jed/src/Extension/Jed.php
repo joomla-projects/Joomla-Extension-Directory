@@ -21,6 +21,7 @@ use Jed\Component\Jed\Administrator\Privacy\PrivacyRetentionService;
 use Jed\Component\Jed\Administrator\Queue\JobHandlerRegistry;
 use Jed\Component\Jed\Administrator\Queue\QueueService;
 use Jed\Component\Jed\Administrator\Service\UpdateCheckService;
+use Jed\Component\Jed\Administrator\Task\RunBudget;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Component\Scheduler\Administrator\Event\ExecuteTaskEvent;
@@ -37,6 +38,10 @@ use Throwable;
  *   what lets the queue run "arbitrary tasks": a new job type only needs a new
  *   registered {@see \Jed\Component\Jed\Administrator\Queue\JobHandlerInterface},
  *   never a new task plugin routine.
+ *
+ * Every routine works in portions (see {@see RunBudget}): a time budget and a capped batch per
+ * run, and Status::WILL_RESUME when work is left, so a run started by the lazy scheduler stays
+ * within the web server's limits and the next tick goes on where it stopped.
  *
  * There is deliberately no scheduled score-recalculation routine here - that job
  * type is only ever enqueued manually, per extension (see
@@ -92,6 +97,16 @@ final class Jed extends CMSPlugin implements SubscriberInterface
      * @since 4.0.0
      */
     protected $autoloadLanguage = true;
+
+    /**
+     * Largest batch per run, per routine, whatever the task parameters say.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private const MAX_UPDATECHECK_BATCH = 500;
+    private const MAX_LINKCHECK_BATCH   = 1000;
+    private const MAX_QUEUE_BATCH       = 20;
+    private const MAX_ABANDONWARE_BATCH = 500;
 
     /**
      * @param array               $config             An optional associative array of configuration settings.
@@ -174,11 +189,12 @@ final class Jed extends CMSPlugin implements SubscriberInterface
     protected function checkForUpdates(ExecuteTaskEvent $event): int
     {
         $params    = $event->getArgument('params');
-        $batchSize = max(1, (int) ($params->batch_size ?? 50));
+        $batchSize = RunBudget::batch($params->batch_size ?? null, 50, self::MAX_UPDATECHECK_BATCH);
         $force     = !empty($params->force);
+        $budget    = RunBudget::fromParams($params);
 
         try {
-            $result = $this->updateCheckService->run($batchSize, $force);
+            $result = $this->updateCheckService->run($batchSize, $force, $budget->deadline());
         } catch (Throwable $e) {
             $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_ROUTINE_FAILED', 'jed.updatecheck', $e->getMessage()), 'error');
 
@@ -196,7 +212,7 @@ final class Jed extends CMSPlugin implements SubscriberInterface
             return TaskStatus::KNOCKOUT;
         }
 
-        return TaskStatus::OK;
+        return $this->portionStatus('jed.updatecheck', $result['stopped'], $result['checked'] < $batchSize, $force);
     }
 
     /**
@@ -211,18 +227,28 @@ final class Jed extends CMSPlugin implements SubscriberInterface
     protected function drainQueue(ExecuteTaskEvent $event): int
     {
         $params     = $event->getArgument('params');
-        $batchSize  = max(1, (int) ($params->batch_size ?? 2));
+        $batchSize  = RunBudget::batch($params->batch_size ?? null, 2, self::MAX_QUEUE_BATCH);
         $jobTimeout = max(30, (int) ($params->job_timeout ?? 900));
+        $budget     = RunBudget::fromParams($params);
 
-        $jobs = $this->queueService->claimBatch($batchSize, $jobTimeout);
-
-        if ($jobs === []) {
-            return TaskStatus::OK;
-        }
-
+        // Audits run a container for minutes: never inside a web request (lazy scheduler, web
+        // cron, Run Test), where they would run into the server's time limit.
+        $excluded = QueueService::excludedTypes($this->runsFromCli());
+        $handled  = 0;
         $failures = 0;
 
-        foreach ($jobs as $job) {
+        // One job at a time, so a job is only claimed when there is time to run it: a claimed job
+        // that is not run stays 'running' until the job timeout reclaims it.
+        while ($handled < $batchSize && !$budget->isUsedUp()) {
+            $jobs = $this->queueService->claimBatch(1, $jobTimeout, $excluded);
+
+            if ($jobs === []) {
+                break;
+            }
+
+            $job = $jobs[0];
+            $handled++;
+
             try {
                 $handler = $this->jobHandlerRegistry->get($job->type);
                 $result  = $handler->handle($job);
@@ -234,9 +260,79 @@ final class Jed extends CMSPlugin implements SubscriberInterface
             }
         }
 
-        $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_QUEUEWORKER_RESULT', \count($jobs), $failures));
+        $pending  = $this->queueService->countPendingByType();
+        $deferred = array_sum(array_intersect_key($pending, array_flip($excluded)));
+        $left     = array_sum($pending) - $deferred;
 
-        return $failures > 0 && $failures === \count($jobs) ? TaskStatus::KNOCKOUT : TaskStatus::OK;
+        if ($handled > 0) {
+            $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_QUEUEWORKER_RESULT', $handled, $failures));
+        }
+
+        if ($deferred > 0) {
+            $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_QUEUE_CLI_ONLY', $deferred, implode(', ', $excluded)), 'warning');
+        }
+
+        if ($handled > 0 && $failures === $handled) {
+            return TaskStatus::KNOCKOUT;
+        }
+
+        if ($left > 0) {
+            $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_WILL_RESUME', 'jed.queueworker', $left));
+
+            return TaskStatus::WILL_RESUME;
+        }
+
+        if ($handled > 0) {
+            $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_ALL_DONE', 'jed.queueworker'));
+        }
+
+        return TaskStatus::OK;
+    }
+
+    /**
+     * Whether this run comes from the command line (`php cli/joomla.php scheduler:run`), rather
+     * than from a web request.
+     *
+     * @return boolean
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function runsFromCli(): bool
+    {
+        return \PHP_SAPI === 'cli';
+    }
+
+    /**
+     * The exit status of a routine that works through what is due, and the matching log line.
+     *
+     * Work is left when the time budget ran out before the batch was done. Then the scheduler runs
+     * the task again on its next tick. A forced run (a one-off sweep that ignores the interval)
+     * always has work "left", so it does not resume: it would never stop. A run that finished its
+     * batch with more due does not resume either: the batch size and the cadence together set the
+     * load on the sites being checked.
+     *
+     * @param string $routine    The routine id, for the log.
+     * @param bool   $stopped    The time budget ran out before the batch was done.
+     * @param bool   $nothingDue The batch was not even filled: nothing else is due.
+     * @param bool   $force      The run ignored the interval.
+     *
+     * @return int
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function portionStatus(string $routine, bool $stopped, bool $nothingDue, bool $force): int
+    {
+        if ($stopped && !$force) {
+            $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_TIME_BUDGET_USED', $routine));
+
+            return TaskStatus::WILL_RESUME;
+        }
+
+        if ($nothingDue && !$stopped) {
+            $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_ALL_DONE', $routine));
+        }
+
+        return TaskStatus::OK;
     }
 
     /**
@@ -257,11 +353,12 @@ final class Jed extends CMSPlugin implements SubscriberInterface
     protected function checkLinks(ExecuteTaskEvent $event): int
     {
         $params    = $event->getArgument('params');
-        $batchSize = max(1, (int) ($params->batch_size ?? 200));
+        $batchSize = RunBudget::batch($params->batch_size ?? null, 200, self::MAX_LINKCHECK_BATCH);
         $force     = !empty($params->force);
+        $budget    = RunBudget::fromParams($params);
 
         try {
-            $result = $this->linkCheckService->run($batchSize, $force);
+            $result = $this->linkCheckService->run($batchSize, $force, $budget->deadline());
         } catch (Throwable $e) {
             $this->logTask(Text::sprintf('PLG_TASK_JED_LOG_ROUTINE_FAILED', 'jed.linkcheck', $e->getMessage()), 'error');
 
@@ -280,7 +377,7 @@ final class Jed extends CMSPlugin implements SubscriberInterface
             $result['recovered']
         ));
 
-        return TaskStatus::OK;
+        return $this->portionStatus('jed.linkcheck', $result['stopped'], $result['checked'] < $batchSize, $force);
     }
 
     /**
@@ -382,7 +479,8 @@ final class Jed extends CMSPlugin implements SubscriberInterface
     protected function scanAbandonware(ExecuteTaskEvent $event): int
     {
         $params    = $event->getArgument('params');
-        $batchSize = max(1, (int) ($params->batch_size ?? 50));
+        // Database work only (no outbound requests), so a capped batch keeps a run short.
+        $batchSize = RunBudget::batch($params->batch_size ?? null, 50, self::MAX_ABANDONWARE_BATCH);
 
         try {
             $result       = $this->signalScanner->run($batchSize);

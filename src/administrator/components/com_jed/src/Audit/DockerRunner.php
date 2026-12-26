@@ -36,17 +36,85 @@ class DockerRunner
     public const WORK_SIZE = '1500m';
 
     /**
+     * The container engines the audit may run, by file name.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ALLOWED_BINARIES = ['docker', 'podman'];
+
+    /**
+     * The binary to run for a configured value: "docker", "podman", or the absolute path of an
+     * existing executable file called docker or podman. Anything else falls back to "docker"
+     * (looked up on the PATH), so the option cannot be used to run an arbitrary program.
+     *
+     * @param string $configured The `docker_binary_path` option.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function resolveBinary(string $configured): string
+    {
+        $configured = trim($configured);
+
+        if (\in_array($configured, self::ALLOWED_BINARIES, true)) {
+            return $configured;
+        }
+
+        $normalised = str_replace('\\', '/', $configured);
+        $isAbsolute = str_starts_with($normalised, '/') || preg_match('#^[A-Za-z]:/#', $normalised) === 1;
+        $name       = preg_replace('/\.exe$/', '', strtolower(basename($normalised)));
+
+        if (
+            $isAbsolute
+            && !\in_array('..', explode('/', $normalised), true)
+            && \in_array($name, self::ALLOWED_BINARIES, true)
+            && is_file($configured)
+            && is_executable($configured)
+        ) {
+            return $configured;
+        }
+
+        return 'docker';
+    }
+
+    /**
      * @param ProcessRunner $processRunner  Runs the `docker` CLI.
      * @param string        $dockerBinary   Path to the docker binary.
      * @param string        $image          The audit image tag.
+     * @param string|null   $containerUser  `uid:gid` to run the container as. Null: the user this
+     *                                      PHP process runs as, where that can be found out.
      *
      * @since 4.0.0
      */
     public function __construct(
         private readonly ProcessRunner $processRunner,
         private readonly string $dockerBinary = 'docker',
-        private readonly string $image = 'jed-audit:latest'
+        private readonly string $image = 'jed-audit:latest',
+        ?string $containerUser = null
     ) {
+        $this->containerUser = $containerUser ?? self::hostUser();
+    }
+
+    /**
+     * The `uid:gid` of the user this PHP process runs as (the web or CLI user), so that whatever
+     * the container writes to the output folder belongs to that user and can be deleted by it.
+     * Empty when it cannot be found out (no posix extension, e.g. on Windows) or when PHP runs
+     * as root, where a container user would gain nothing.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function hostUser(): string
+    {
+        if (!\function_exists('posix_geteuid') || !\function_exists('posix_getegid')) {
+            return '';
+        }
+
+        $uid = posix_geteuid();
+
+        return $uid === 0 ? '' : $uid . ':' . posix_getegid();
     }
 
     /**
@@ -81,8 +149,14 @@ class DockerRunner
             '--tmpfs', '/tmp:rw,nosuid,size=256m',
             '-v', $inputDir . ':/audit/input:ro',
             '-v', $outputDir . ':/audit/output',
-            $this->image,
         ];
+
+        if ($this->containerUser !== '') {
+            // Files the container leaves behind must be deletable by the host process afterwards.
+            array_push($command, '--user', $this->containerUser, '-e', 'HOME=/tmp');
+        }
+
+        $command[] = $this->image;
 
         return $this->processRunner->run($command, null, $timeoutSeconds);
     }

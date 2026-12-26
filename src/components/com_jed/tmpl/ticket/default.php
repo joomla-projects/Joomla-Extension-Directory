@@ -14,6 +14,7 @@
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use Jed\Component\Jed\Administrator\Helper\JedHelper as AdminJedHelper;
 use Jed\Component\Jed\Site\Helper\JedHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
@@ -79,8 +80,9 @@ echo LayoutHelper::render('ticket.ticket_edit_header', $this->item);
                                     $inout = "jed-ticket-message-in";
                                 }
 
-                                echo HTMLHelper::_('bootstrap.addSlide', 'ticket_messages_group', '<span class="' . $inout . '">' . $ticketMessage->subject . ' - ' . JedHelper::prettyDate($ticketMessage->created_on) . '</span>', 'ticket_messages_group' . '_slide' . ($slideid++), $ticketMessage->internal ? 'text-bg-danger' : '');
-                                echo  $ticketMessage->message ;
+                                echo HTMLHelper::_('bootstrap.addSlide', 'ticket_messages_group', '<span class="' . $inout . '">' . $this->escape((string) $ticketMessage->subject) . ' - ' . JedHelper::prettyDate($ticketMessage->created_on) . '</span>', 'ticket_messages_group' . '_slide' . ($slideid++), $ticketMessage->internal ? 'text-bg-danger' : '');
+                                // Messages are HTML by design: filtered through a strict allowlist here.
+                                echo AdminJedHelper::filterHtml((string) $ticketMessage->message);
                                 echo HTMLHelper::_('bootstrap.endSlide');
                             }
                             echo HTMLHelper::_('bootstrap.endAccordion');

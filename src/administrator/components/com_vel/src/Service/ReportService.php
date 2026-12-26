@@ -691,11 +691,11 @@ class ReportService
         $title     = Text::sprintf('COM_VEL_DRAFT_TITLE_FROM_REPORT', $extension);
 
         $advisoryId = $service->createDraft([
-            'title'         => mb_substr($title, 0, 255),
-            'description'   => '<p>' . nl2br(htmlspecialchars((string) $report->description, ENT_QUOTES, 'UTF-8')) . '</p>',
-            'date_reported' => $report->created,
-            'exploited'     => (string) $report->actively_exploited,
-            'discovery'     => (string) $report->reporter_role === 'developer' ? 'INTERNAL' : ((string) $report->reporter_role === 'researcher' ? 'EXTERNAL' : 'USER'),
+            'title'          => mb_substr($title, 0, 255),
+            'description'    => '<p>' . nl2br(htmlspecialchars((string) $report->description, ENT_QUOTES, 'UTF-8')) . '</p>',
+            'date_reported'  => $report->created,
+            'exploited'      => (string) $report->actively_exploited,
+            'discovery'      => (string) $report->reporter_role === 'developer' ? 'INTERNAL' : ((string) $report->reporter_role === 'researcher' ? 'EXTERNAL' : 'USER'),
             'internal_notes' => Text::sprintf('COM_VEL_NOTE_CREATED_FROM_REPORT', \sprintf('VELR-%05d', $reportId)),
         ], AdvisorySource::REPORT, $actorId);
 
@@ -802,9 +802,101 @@ class ReportService
     }
 
     /**
-     * Write to the vendor (VEL2-PRD §6.4.4): participants from the JED listing's owner and
-     * maintainers and/or the developer address, one mail each with the report summary the
-     * reporter consented to share, the disclosure date, and a case link.
+     * Who a vendor notification goes to: the listing contacts, the vendor participants already
+     * in the case (confirmed earlier, so a second notification reaches the same people), and the
+     * address the editor typed. Nothing a reporter supplied.
+     *
+     * @param array<string, array{name:string, user_id:?int}> $contacts   Listing contacts by address.
+     * @param object[]                                        $confirmed  Vendor participants of the case.
+     * @param string                                          $extraEmail Typed by the editor, or ''.
+     * @param string                                          $extraName  Its name.
+     *
+     * @return array<string, array{name:string, user_id:?int}>  By lower-case address.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function vendorRecipients(array $contacts, array $confirmed, string $extraEmail, string $extraName): array
+    {
+        $recipients = [];
+
+        foreach ($contacts as $email => $info) {
+            $email = mb_strtolower(trim((string) $email));
+
+            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $recipients[$email] = ['name' => (string) ($info['name'] ?? ''), 'user_id' => isset($info['user_id']) ? (int) $info['user_id'] : null];
+            }
+        }
+
+        foreach ($confirmed as $participant) {
+            $email = mb_strtolower(trim((string) ($participant->email ?? '')));
+
+            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $recipients[$email] = $recipients[$email] ?? ['name' => (string) ($participant->name ?? ''), 'user_id' => (int) ($participant->user_id ?? 0) > 0 ? (int) $participant->user_id : null];
+            }
+        }
+
+        $extraEmail = mb_strtolower(trim($extraEmail));
+
+        if ($extraEmail !== '' && filter_var($extraEmail, FILTER_VALIDATE_EMAIL)) {
+            $recipients[$extraEmail] = $recipients[$extraEmail] ?? ['name' => trim($extraName), 'user_id' => null];
+        }
+
+        return $recipients;
+    }
+
+    /**
+     * The developer addresses reporters typed on the reports of an advisory, for the team to
+     * check and, if right, type in as the vendor address. Not used by themselves.
+     *
+     * @param int $advisoryId The advisory.
+     *
+     * @return array<string, string>  Name by lower-case address, without the addresses already
+     *                                in the case as vendor.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function reportedDeveloperContacts(int $advisoryId): array
+    {
+        $discarded = [ReportState::SPAM->value, ReportState::REJECTED->value, ReportState::VERIFYING->value];
+        $rows      = $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->select($this->db->quoteName(['developer_email', 'developer_name']))
+                ->from($this->db->quoteName('#__vel_reports'))
+                ->where($this->db->quoteName('advisory_id') . ' = :id')
+                ->whereNotIn($this->db->quoteName('state'), $discarded, ParameterType::STRING)
+                ->bind(':id', $advisoryId, ParameterType::INTEGER)
+                ->order($this->db->quoteName('created') . ' ASC')
+        )->loadObjectList() ?: [];
+
+        $known = [];
+
+        foreach ($this->messages->participants($advisoryId, null) as $participant) {
+            if ((string) $participant->role === ParticipantRole::VENDOR->value) {
+                $known[mb_strtolower((string) $participant->email)] = true;
+            }
+        }
+
+        $contacts = [];
+
+        foreach ($rows as $row) {
+            $email = mb_strtolower(trim((string) $row->developer_email));
+
+            if ($email !== '' && !isset($known[$email]) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $contacts[$email] = $contacts[$email] ?? (string) $row->developer_name;
+            }
+        }
+
+        return $contacts;
+    }
+
+    /**
+     * Write to the vendor (VEL2-PRD §6.4.4): the JED listing's owner and maintainers, the vendor
+     * contacts the team confirmed before, and the address the editor typed - one mail each with
+     * the report summary the reporter consented to share, the disclosure date, and a case link.
+     *
+     * A developer address typed on a report is not a recipient: whoever filed the report chose
+     * it. The team sees those addresses ({@see self::reportedDeveloperContacts()}) and confirms
+     * one by typing it in.
      *
      * @param int    $advisoryId     The advisory.
      * @param int    $actorId        Who.
@@ -829,8 +921,8 @@ class ReportService
             throw new RuntimeException(Text::_('COM_VEL_ERROR_ADVISORY_NOT_FOUND'));
         }
 
-        $bridge     = new JedBridge($this->db);
-        $recipients = [];
+        $bridge   = new JedBridge($this->db);
+        $contacts = [];
 
         foreach ((array) $advisory->products as $product) {
             foreach ($bridge->listingContacts((int) ($product->extension_id ?? 0)) as $userId) {
@@ -838,7 +930,7 @@ class ReportService
                     $user = Factory::getContainer()->get(\Joomla\CMS\User\UserFactoryInterface::class)->loadUserById($userId);
 
                     if (!empty($user->email)) {
-                        $recipients[mb_strtolower($user->email)] = ['name' => (string) $user->name, 'user_id' => $userId];
+                        $contacts[mb_strtolower($user->email)] = ['name' => (string) $user->name, 'user_id' => $userId];
                     }
                 } catch (Throwable $e) {
                     // Unknown account.
@@ -846,34 +938,29 @@ class ReportService
             }
         }
 
+        $confirmed = [];
+
+        foreach ($this->messages->participants($advisoryId, null) as $participant) {
+            if ((string) $participant->role === ParticipantRole::VENDOR->value) {
+                $confirmed[] = $participant;
+            }
+        }
+
+        $recipients = self::vendorRecipients($contacts, $confirmed, $extraEmail, $extraName);
+
         $reports = $this->db->setQuery(
             $this->db->getQuery(true)->select('*')->from($this->db->quoteName('#__vel_reports'))
                 ->where($this->db->quoteName('advisory_id') . ' = :id')->bind(':id', $advisoryId, ParameterType::INTEGER)
                 ->order($this->db->quoteName('created') . ' ASC')
         )->loadObjectList() ?: [];
 
-        // A report that was thrown out is not a source of vendor contacts or of text for the
-        // vendor: developer_email is whatever the reporter typed, and whoever it names receives a
-        // vendor case link (the draft advisory and the vendor thread).
+        // A report that was thrown out is not a source of text for the vendor. (No report is a
+        // source of vendor contacts: see vendorRecipients().)
         $discarded = [ReportState::SPAM->value, ReportState::REJECTED->value, ReportState::VERIFYING->value];
         $reports   = array_values(array_filter(
             $reports,
             static fn (object $report): bool => !\in_array((string) $report->state, $discarded, true)
         ));
-
-        foreach ($reports as $report) {
-            $email = mb_strtolower(trim((string) $report->developer_email));
-
-            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $recipients[$email] = $recipients[$email] ?? ['name' => (string) $report->developer_name, 'user_id' => null];
-            }
-        }
-
-        $extraEmail = mb_strtolower(trim($extraEmail));
-
-        if ($extraEmail !== '' && filter_var($extraEmail, FILTER_VALIDATE_EMAIL)) {
-            $recipients[$extraEmail] = ['name' => trim($extraName), 'user_id' => null];
-        }
 
         if ($recipients === []) {
             throw new RuntimeException(Text::_('COM_VEL_ERROR_NO_VENDOR_CONTACT'));
@@ -897,7 +984,17 @@ class ReportService
         $sent         = 0;
 
         foreach ($recipients as $email => $info) {
-            $result      = $this->messages->ensureParticipant($advisoryId, null, ParticipantRole::VENDOR, (string) $info['name'], (string) $email, $info['user_id']);
+            try {
+                $result = $this->messages->ensureParticipant($advisoryId, null, ParticipantRole::VENDOR, (string) $info['name'], (string) $email, $info['user_id']);
+            } catch (\DomainException $e) {
+                // Already in the case as somebody else (a reporter, typically): not a vendor
+                // contact, and their own case link stays as it is.
+                Log::add(\sprintf('Advisory %d: vendor notification not sent to %s: %s', $advisoryId, $email, $e->getMessage()), Log::WARNING, 'com_vel');
+                Factory::getApplication()->enqueueMessage(Text::sprintf('COM_VEL_VENDOR_SKIPPED_OTHER_ROLE', $email), 'warning');
+
+                continue;
+            }
+
             $participant = $result['participant'];
             $token       = $result['token'] ?? $this->messages->rekey((int) $participant->id);
 

@@ -34,6 +34,7 @@ use Jed\Component\Jed\Administrator\Url\UrlValidatorRegistry;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Extension\PluginInterface;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\DI\Container;
 use Joomla\DI\ServiceProviderInterface;
@@ -73,9 +74,16 @@ return new class () implements ServiceProviderInterface {
                     $queueService
                 );
 
+                // Only a docker/podman binary, whatever the option says (see resolveBinary()).
+                $dockerBinary = DockerRunner::resolveBinary((string) $params->get('docker_binary_path', 'docker'));
+
+                if ($dockerBinary !== trim((string) $params->get('docker_binary_path', 'docker'))) {
+                    Log::add('The docker_binary_path option is not docker, podman or the absolute path of one; using "docker".', Log::WARNING, 'com_jed');
+                }
+
                 $dockerRunner = new DockerRunner(
                     new ProcessRunner(),
-                    (string) $params->get('docker_binary_path', 'docker'),
+                    $dockerBinary,
                     'jed-audit:latest'
                 );
                 $claudeAuditor = new ClaudeAuditor(
@@ -87,7 +95,8 @@ return new class () implements ServiceProviderInterface {
                     $db,
                     $dockerRunner,
                     $claudeAuditor,
-                    JPATH_ADMINISTRATOR . '/components/com_jed/audit-workspace',
+                    // Outside the web root: the workspace holds the developer's unpacked source.
+                    AuditPipeline::defaultWorkspaceRoot(),
                     JPATH_ADMINISTRATOR . '/components/com_jed/reports',
                     900
                 );

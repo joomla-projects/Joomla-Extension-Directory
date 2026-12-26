@@ -28,39 +28,6 @@ use Joomla\Utilities\ArrayHelper;
 class ReviewsController extends AdminController
 {
     /**
-     * Method to clone existing Reviews
-     *
-     * @return void
-     *
-     * @throws Exception
-     *
-     * @since 4.0.0
-     */
-    public function duplicate()
-    {
-        // Check for request forgeries
-        $this->checkToken();
-
-        // Get id(s)
-        $pks = $this->input->post->get('cid', [], 'array');
-
-        try {
-            if (empty($pks)) {
-                throw new Exception(Text::_('COM_JED_NO_ELEMENT_SELECTED'));
-            }
-
-            ArrayHelper::toInteger($pks);
-            $model = $this->getModel();
-            $model->duplicate($pks);
-            $this->setMessage(Text::_('COM_JED_ITEMS_SUCCESS_DUPLICATED'));
-        } catch (Exception $e) {
-            Factory::getApplication()->enqueueMessage($e->getMessage(), 'warning');
-        }
-
-        $this->setRedirect('index.php?option=com_jed&view=reviews');
-    }
-
-    /**
      * Approves the pending developer response(s) on the selected reviews.
      *
      * @return void

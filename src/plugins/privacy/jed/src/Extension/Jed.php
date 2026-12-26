@@ -98,6 +98,7 @@ final class Jed extends PrivacyPlugin implements SubscriberInterface
         // one statement about uploads - and the screen should say it once.
         $reasons = array_unique(array_merge(
             array_column(PrivacyDeterminations::IN_SCOPE, 'reason'),
+            array_column(PrivacyDeterminations::ABANDONWARE, 'reason'),
             array_values(PrivacyDeterminations::OUT_OF_SCOPE)
         ));
 

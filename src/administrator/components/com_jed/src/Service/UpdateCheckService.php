@@ -56,20 +56,28 @@ class UpdateCheckService
     /**
      * Check a batch of extensions for updates.
      *
-     * @param int  $batchSize Maximum number of extensions to check in this run.
-     * @param bool $force     If true, ignore the "recently checked" cooldown.
+     * @param int        $batchSize Maximum number of extensions to check in this run.
+     * @param bool       $force     If true, ignore the "recently checked" cooldown.
+     * @param float|null $deadline  A microtime(true) value after which no new check is started.
      *
-     * @return array{checked: int, updated: int, errors: int}
+     * @return array{checked: int, updated: int, errors: int, stopped: bool}  `stopped`: the
+     *         deadline came before the batch was done.
      *
      * @since 4.0.0
      */
-    public function run(int $batchSize = 50, bool $force = false): array
+    public function run(int $batchSize = 50, bool $force = false, ?float $deadline = null): array
     {
         $checked = 0;
         $updated = 0;
         $errors  = 0;
+        $stopped = false;
 
         foreach ($this->getCandidates($batchSize, $force) as $row) {
+            if ($deadline !== null && microtime(true) >= $deadline) {
+                $stopped = true;
+                break;
+            }
+
             $checked++;
             $extensionId = (int) $row->id;
 
@@ -83,7 +91,7 @@ class UpdateCheckService
             }
         }
 
-        return ['checked' => $checked, 'updated' => $updated, 'errors' => $errors];
+        return ['checked' => $checked, 'updated' => $updated, 'errors' => $errors, 'stopped' => $stopped];
     }
 
     /**
