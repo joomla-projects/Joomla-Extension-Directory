@@ -19,6 +19,7 @@
 				description="PLG_TASK_JED_ABANDONWARE_BATCH_SIZE_DESC"
 				default="50"
 				min="1"
+				max="500"
 				step="1"
 				filter="int"
 			/>
