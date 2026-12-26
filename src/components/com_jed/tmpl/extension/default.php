@@ -234,17 +234,17 @@ $extensionUrl = Route::_('index.php?option=com_jed&view=extension&catid=' . (int
 
                 <dl class="row">
                     <dt class="col-6"><h2 class="h5 m-0"><?php echo Text::_('COM_JED_EXTENSION_SCORE_OVERALL'); ?></h2></dt>
-                    <dd class="col-6 text-end"><?php echo JedscoreHelper::getStars($item->score_overall); ?></dd>
+                    <dd class="col-6"><?php echo JedscoreHelper::getStars($item->score_overall); ?></dd>
                     <dt class="col-6"><?php echo Text::_('COM_JED_REVIEWS_FUNCTIONALITY_LABEL'); ?></dt>
-                    <dd class="col-6 text-end"><?php echo JedscoreHelper::getStars($item->score_functionality); ?></dd>
+                    <dd class="col-6"><?php echo JedscoreHelper::getStars($item->score_functionality); ?></dd>
                     <dt class="col-6"><?php echo Text::_('COM_JED_REVIEWS_EASE_OF_USE_LABEL'); ?></dt>
-                    <dd class="col-6 text-end"><?php echo JedscoreHelper::getStars($item->score_ease_of_use); ?></dd>
+                    <dd class="col-6"><?php echo JedscoreHelper::getStars($item->score_ease_of_use); ?></dd>
                     <dt class="col-6"><?php echo Text::_('COM_JED_GENERAL_SUPPORT_LABEL'); ?></dt>
-                    <dd class="col-6 text-end"><?php echo JedscoreHelper::getStars($item->score_support); ?></dd>
+                    <dd class="col-6"><?php echo JedscoreHelper::getStars($item->score_support); ?></dd>
                     <dt class="col-6"><?php echo Text::_('COM_JED_EXTENSION_DOCUMENTATION_LABEL'); ?></dt>
-                    <dd class="col-6 text-end"><?php echo JedscoreHelper::getStars($item->score_documentation); ?></dd>
+                    <dd class="col-6"><?php echo JedscoreHelper::getStars($item->score_documentation); ?></dd>
                     <dt class="col-6"><?php echo Text::_('COM_JED_REVIEWS_VALUE_FOR_MONEY_LABEL'); ?></dt>
-                    <dd class="col-6 text-end"><?php echo JedscoreHelper::getStars($item->score_value_for_money); ?></dd>
+                    <dd class="col-6"><?php echo JedscoreHelper::getStars($item->score_value_for_money); ?></dd>
                 </dl>
 
                 <div class="d-flex align-items-center justify-content-center">
