@@ -13,6 +13,7 @@
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
@@ -25,8 +26,10 @@ $user      = $this->getCurrentUser();
 $userId    = $user->id;
 $listOrder = $this->state->get('list.ordering', 'a.`created_on`');
 $listDirn  = $this->state->get('list.direction', 'DESC');
+
+Factory::getApplication()->getDocument()->getWebAssetManager()->useStyle('com_jed.style');
 ?>
-<form action="<?php echo htmlspecialchars(Uri::getInstance()->toString()); ?>" method="post" name="adminForm" id="adminForm">
+<form action="<?php echo htmlspecialchars(Uri::getInstance()->toString()); ?>" method="post" name="adminForm" id="adminForm" class="jed-tickets">
     <fieldset class="mytickets">
         <legend><?php echo Text::_('COM_JED_TICKETS_LIST_HEADER'); ?></legend>
         <?php echo Text::_('COM_JED_TICKETS_LIST_DESCR'); ?>
