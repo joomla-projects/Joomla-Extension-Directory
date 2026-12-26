@@ -104,7 +104,7 @@ $hasCookieControl = $params->get('cookieControlActive', 0);
     <base href="<?php echo $this->getBase(); ?>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="language" content="<?php echo $this->language; ?>" />
-    <title><?php echo $this->title; ?> <?php echo $this->error->getMessage();?></title>
+    <title><?php echo htmlspecialchars((string) $this->title, ENT_QUOTES, 'UTF-8'); ?> <?php echo htmlspecialchars((string) $this->error->getMessage(), ENT_QUOTES, 'UTF-8'); ?></title>
     <link href="/templates/joomla/favicon.ico" rel="icon" type="image/vnd.microsoft.icon" />
     <link href="<?php echo $faCSSUrl ?>" rel="stylesheet" />
     <link href="<?php echo $cssURL ?>" rel="stylesheet" />

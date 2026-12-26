@@ -200,40 +200,72 @@ class Github extends Parser
     }
 
     /**
+     * The largest release zip that is downloaded, in bytes (50 MiB).
+     *
+     * Far below SafeZip::MAX_BYTES, which limits what an archive may *expand* to: this is what one
+     * logged-in request may make the server fetch. A Joomla extension package is a few MB; a
+     * release larger than this is not one the detection needs to read.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const MAX_DOWNLOAD_BYTES = 52428800;
+
+    /**
      * Downloads a URL to a temporary zip file and returns the file path.
+     *
+     * Copied to disk in chunks, never read into memory as a whole, and stopped one byte past the
+     * limit.
+     *
+     * @param string $zipUrl   The address of the zip.
+     * @param int    $maxBytes The largest download accepted.
+     *
+     * @return string
      *
      * @throws RuntimeException
      */
-    private function download(string $zipUrl): string
+    private function download(string $zipUrl, int $maxBytes = self::MAX_DOWNLOAD_BYTES): string
     {
         $context = stream_context_create([
             'http' => [
                 'follow_location' => 1,
                 'max_redirects'   => 10,
+                'timeout'         => 30,
                 'user_agent'      => 'Joomla-JED/1.0',
             ],
         ]);
 
-        $handle = fopen($zipUrl, 'rb', false, $context);
+        $handle = @fopen($zipUrl, 'rb', false, $context);
 
         if ($handle === false) {
-            throw new RuntimeException(sprintf('Failed to download release zip from: %s', $zipUrl));
-        }
-
-        // One byte past the limit is enough to know the release is too large.
-        $content = stream_get_contents($handle, SafeZip::MAX_BYTES + 1);
-        fclose($handle);
-
-        if ($content === false) {
             throw new RuntimeException(Text::sprintf('COM_JED_PARSER_GITHUB_DOWNLOAD_FAILED', $zipUrl));
         }
 
-        if (\strlen($content) > SafeZip::MAX_BYTES) {
-            throw new RuntimeException('The release zip is larger than the allowed size.');
+        $tmpFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'jed_github_' . bin2hex(random_bytes(8)) . '.zip';
+        $out     = @fopen($tmpFile, 'wb');
+
+        if ($out === false) {
+            fclose($handle);
+
+            throw new RuntimeException(Text::sprintf('COM_JED_PARSER_GITHUB_DOWNLOAD_FAILED', $zipUrl));
         }
 
-        $tmpFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'jed_github_' . uniqid() . '.zip';
-        file_put_contents($tmpFile, $content);
+        // One byte past the limit is enough to know the release is too large.
+        $copied = stream_copy_to_stream($handle, $out, $maxBytes + 1);
+
+        fclose($handle);
+        fclose($out);
+
+        if ($copied === false) {
+            @unlink($tmpFile);
+
+            throw new RuntimeException(Text::sprintf('COM_JED_PARSER_GITHUB_DOWNLOAD_FAILED', $zipUrl));
+        }
+
+        if ($copied > $maxBytes) {
+            @unlink($tmpFile);
+
+            throw new RuntimeException(Text::sprintf('COM_JED_PARSER_GITHUB_TOO_LARGE', (int) round($maxBytes / 1048576)));
+        }
 
         return $tmpFile;
     }

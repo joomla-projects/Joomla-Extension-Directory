@@ -26,7 +26,7 @@ final class DockerRunnerLimitsTest extends TestCase
     /**
      * @return string[] The command the runner handed to the process runner.
      */
-    private function commandUsed(): array
+    private function commandUsed(?string $containerUser = null): array
     {
         $captured = [];
         $process  = $this->createMock(ProcessRunner::class);
@@ -36,7 +36,7 @@ final class DockerRunnerLimitsTest extends TestCase
             return new ProcessResult(0, '', '');
         });
 
-        (new DockerRunner($process))->runAuditContainer('/in', '/out');
+        (new DockerRunner($process, containerUser: $containerUser))->runAuditContainer('/in', '/out');
 
         return $captured;
     }
