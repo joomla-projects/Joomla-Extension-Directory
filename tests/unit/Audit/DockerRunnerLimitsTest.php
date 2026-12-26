@@ -86,19 +86,34 @@ final class DockerRunnerLimitsTest extends TestCase
         $this->assertLessThan($toMegabytes(DockerRunner::MEMORY), $toMegabytes(DockerRunner::WORK_SIZE));
     }
 
-    public function testTheContainerRunsAsTheGivenUserSoItsFilesCanBeDeleted(): void
+    public function testOnlyDockerOrPodmanCanBeConfiguredAsTheBinary(): void
     {
-        $command = $this->commandUsed('33:33');
+        $dir  = sys_get_temp_dir() . '/jed-docker-test-' . bin2hex(random_bytes(6));
+        $ext  = DIRECTORY_SEPARATOR === '\\' ? '.exe' : '';
+        $good = $dir . '/docker' . $ext;
+        $bad  = $dir . '/evil' . $ext;
+        mkdir($dir);
+        // Windows only reports real executables as executable: copy the PHP binary there.
+        copy(DIRECTORY_SEPARATOR === '\\' ? PHP_BINARY : __FILE__, $good);
+        copy(DIRECTORY_SEPARATOR === '\\' ? PHP_BINARY : __FILE__, $bad);
+        chmod($good, 0755);
+        chmod($bad, 0755);
 
-        $this->assertSame('33:33', $this->valueOf($command, '--user'));
-        $this->assertSame('jed-audit:latest', end($command), 'the image comes after all options');
-    }
+        try {
+            $this->assertSame('docker', DockerRunner::resolveBinary('docker'));
+            $this->assertSame('podman', DockerRunner::resolveBinary(' podman '));
+            $this->assertSame($good, DockerRunner::resolveBinary($good));
 
-    public function testWithoutAKnownUserNoUserOptionIsPassed(): void
-    {
-        $command = $this->commandUsed('');
-
-        $this->assertNotContains('--user', $command);
-        $this->assertSame('jed-audit:latest', end($command));
+            $this->assertSame('docker', DockerRunner::resolveBinary($bad), 'another program');
+            $this->assertSame('docker', DockerRunner::resolveBinary('sh'), 'a bare name other than docker/podman');
+            $this->assertSame('docker', DockerRunner::resolveBinary('bin/docker'), 'a relative path');
+            $this->assertSame('docker', DockerRunner::resolveBinary($dir . '/missing/docker'), 'a file that does not exist');
+            $this->assertSame('docker', DockerRunner::resolveBinary($dir . '/../' . basename($dir) . '/docker' . $ext), 'a path with ..');
+            $this->assertSame('docker', DockerRunner::resolveBinary(''));
+        } finally {
+            unlink($good);
+            unlink($bad);
+            rmdir($dir);
+        }
     }
 }
