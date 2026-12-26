@@ -124,12 +124,19 @@ class FeeditemController extends FormController
             $db         = Factory::getContainer()->get(DatabaseInterface::class);
             $merger     = new AdvisoryMerger($db, new VelService($db));
             $existing   = $merger->findExisting($loaded['record']);
+
+            if ($existing !== null && !$this->mayMergeInto($existing)) {
+                $this->fail($id, Text::_('COM_VEL_ERROR_FEED_MERGE_PUBLIC'));
+
+                return;
+            }
+
             $advisoryId = $existing !== null ? (int) $existing->id : $merger->create($loaded['record'], (int) $this->app->getIdentity()->id);
 
             $this->decide($id, $existing !== null ? FeedDecision::MERGED : FeedDecision::CREATED, $advisoryId);
 
             if ($existing !== null) {
-                $merger->merge($loaded['record'], $advisoryId, (int) $this->app->getIdentity()->id);
+                $merger->merge($loaded['record'], $advisoryId, (int) $this->app->getIdentity()->id, $this->app->getIdentity()->authorise('vel.cve', 'com_vel'));
             }
         } catch (Throwable $e) {
             $this->fail($id, $e->getMessage());
@@ -171,9 +178,30 @@ class FeeditemController extends FormController
             return;
         }
 
+        $db     = Factory::getContainer()->get(DatabaseInterface::class);
+        $target = (new \Jed\Component\Vel\Administrator\Service\AdvisoryRepository($db))->find($advisoryId);
+
+        if ($target === null) {
+            $this->fail($id, Text::_('COM_VEL_ERROR_ADVISORY_NOT_FOUND'));
+
+            return;
+        }
+
+        if (!$this->mayMergeInto($target)) {
+            $this->fail($id, Text::_('COM_VEL_ERROR_FEED_MERGE_PUBLIC'));
+
+            return;
+        }
+
+        // Putting the record's CVE id on an advisory that has none is a CVE decision.
+        $assignCve = $this->app->getIdentity()->authorise('vel.cve', 'com_vel');
+
+        if (empty($target->cve_id) && !$assignCve) {
+            $this->app->enqueueMessage(Text::sprintf('COM_VEL_MSG_FEED_CVE_NOT_ASSIGNED', $loaded['record']->externalId), 'warning');
+        }
+
         try {
-            $db    = Factory::getContainer()->get(DatabaseInterface::class);
-            $added = (new AdvisoryMerger($db, new VelService($db)))->merge($loaded['record'], $advisoryId, (int) $this->app->getIdentity()->id);
+            $added = (new AdvisoryMerger($db, new VelService($db)))->merge($loaded['record'], $advisoryId, (int) $this->app->getIdentity()->id, $assignCve);
 
             $this->decide($id, FeedDecision::MERGED, $advisoryId);
         } catch (Throwable $e) {
@@ -188,6 +216,26 @@ class FeeditemController extends FormController
             Route::_('index.php?option=com_vel&task=advisory.edit&id=' . $advisoryId, false),
             $added === [] ? Text::_('COM_VEL_MSG_FEED_NOTHING_TO_MERGE') : Text::sprintf('COM_VEL_MSG_FEED_MERGED', implode(', ', $added))
         );
+    }
+
+    /**
+     * Whether the user may merge a feed record into this advisory.
+     *
+     * @param object $advisory The advisory.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function mayMergeInto(object $advisory): bool
+    {
+        foreach (AdvisoryMerger::actionsToMergeInto((string) ($advisory->state ?? '')) as $action) {
+            if (!$this->app->getIdentity()->authorise($action, 'com_vel')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

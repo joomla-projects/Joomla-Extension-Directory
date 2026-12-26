@@ -192,6 +192,12 @@ class AdvisoryModel extends AdminModel
             'report_id' => (int) ($c->report_id ?? 0),
         ], $full->credits);
 
+        // A credit taken from a report carries the reporter's name: reporter identities are for
+        // vel.communicate only (access.xml). save() keeps these rows for everybody else.
+        if (!Factory::getApplication()->getIdentity()->authorise('vel.communicate', 'com_vel')) {
+            $item->credits = self::withoutReportCredits($item->credits);
+        }
+
         // For the CVE tab and the sidebar: read-only facts the form does not carry.
         $item->reference      = \sprintf('VEL-%04d', (int) $item->id);
         $item->state_enum     = AdvisoryState::tryFrom((string) $item->state) ?? AdvisoryState::DRAFT;
@@ -286,6 +292,28 @@ class AdvisoryModel extends AdminModel
         }
 
         unset($data['products'], $data['cwes'], $data['references'], $data['credits']);
+
+        // Without vel.communicate the form never showed the credits taken from reports
+        // (getItem()): keep the stored ones, and take none from the post.
+        if (!Factory::getApplication()->getIdentity()->authorise('vel.communicate', 'com_vel')) {
+            $credits = self::withoutReportCredits($credits);
+
+            if ($existingId > 0) {
+                $stored = $db->setQuery(
+                    $db->getQuery(true)
+                        ->select($db->quoteName(['name', 'role', 'is_public', 'user_id', 'report_id']))
+                        ->from($db->quoteName('#__vel_advisory_credits'))
+                        ->where($db->quoteName('advisory_id') . ' = :cid')
+                        ->where($db->quoteName('report_id') . ' > 0')
+                        ->bind(':cid', $existingId, ParameterType::INTEGER)
+                        ->order($db->quoteName('ordering') . ' ASC')
+                )->loadAssocList() ?: [];
+
+                foreach ($stored as $credit) {
+                    $credits[] = ['id' => 0] + $credit;
+                }
+            }
+        }
 
         // --- CVSS: the vector is the source of truth ------------------------------------------
         $vector = trim((string) ($data['cvss_vector'] ?? ''));
@@ -663,6 +691,23 @@ class AdvisoryModel extends AdminModel
         }
 
         return $references;
+    }
+
+    /**
+     * The credits that did not come from a report (and so do not name a reporter).
+     *
+     * @param array<int, array> $credits Credit rows with a `report_id`.
+     *
+     * @return array<int, array>
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function withoutReportCredits(array $credits): array
+    {
+        return array_values(array_filter(
+            $credits,
+            static fn (array $credit): bool => (int) ($credit['report_id'] ?? 0) <= 0
+        ));
     }
 
     /**

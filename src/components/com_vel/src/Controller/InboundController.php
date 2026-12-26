@@ -58,10 +58,19 @@ class InboundController extends BaseController
 
         $raw       = (string) file_get_contents('php://input');
         $signature = (string) $this->input->server->getString('HTTP_X_VEL_SIGNATURE', '');
+        $timestamp = (string) $this->input->server->getString('HTTP_X_VEL_TIMESTAMP', '');
+        $refusal   = WebhookReceiver::check(
+            $raw,
+            $signature,
+            $timestamp,
+            (string) $params->get('webhook_secret', ''),
+            time(),
+            (int) $params->get('webhook_accept_legacy', 0) === 1
+        );
 
-        if (!WebhookReceiver::verify($raw, $signature, (string) $params->get('webhook_secret', ''))) {
-            Log::add('VEL webhook: bad signature from ' . $this->input->server->getString('REMOTE_ADDR', ''), Log::WARNING, 'com_vel');
-            $this->answer(401, ['error' => 'bad_signature']);
+        if ($refusal !== null) {
+            Log::add('VEL webhook: ' . $refusal . ' from ' . $this->input->server->getString('REMOTE_ADDR', ''), Log::WARNING, 'com_vel');
+            $this->answer(401, ['error' => $refusal]);
 
             return;
         }
