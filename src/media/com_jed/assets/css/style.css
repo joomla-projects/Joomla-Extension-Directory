@@ -541,6 +541,13 @@ p:last-child {
   min-width: 220px;
 }
 
+.jed-cards-wrapper .js-stools-container-filters {
+  display: none;
+}
+.jed-cards-wrapper .js-stools-container-filters-visible {
+  display: block;
+}
+
 .jed-tickets .filter-search-bar {
   max-width: 100%;
 }

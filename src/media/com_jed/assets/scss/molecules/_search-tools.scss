@@ -36,6 +36,16 @@
   }
 }
 
+.jed-cards-wrapper {
+  .js-stools-container-filters {
+    display: none;
+  }
+
+  .js-stools-container-filters-visible {
+    display: block;
+  }
+}
+
 .jed-tickets {
   .filter-search-bar {
     max-width: 100%;
