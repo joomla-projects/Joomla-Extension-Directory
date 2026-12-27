@@ -92,6 +92,24 @@ describe('Catalogue browsing', { testIsolation: true }, () => {
     })
   })
 
+  it('opens and closes filter options and keeps an active filter visible', () => {
+    cy.visit('index.php/browse-extensions/top-rated')
+
+    cy.get('.js-stools-container-filters').should('not.be.visible')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('#filter_joomla_version').should('be.visible')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('.js-stools-container-filters').should('not.be.visible')
+
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('#filter_joomla_version').select('40')
+    cy.get('#filter_joomla_version').should('be.visible').and('have.value', '40')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('.js-stools-container-filters').should('not.be.visible')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('#filter_joomla_version').should('be.visible').and('have.value', '40')
+  })
+
   it('filters on the Joomla version a listing declares', () => {
     cy.visit(listUrl({ 'filter[joomla_version]': '40', 'list[limit]': '18' }))
 
