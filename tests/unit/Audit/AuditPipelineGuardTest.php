@@ -145,6 +145,19 @@ final class AuditPipelineGuardTest extends TestCase
         ];
     }
 
+    public function testTheDefaultWorkspaceIsOutsideTheWebRoot(): void
+    {
+        $this->assertStringStartsWith(rtrim(sys_get_temp_dir(), '/\\'), AuditPipeline::defaultWorkspaceRoot());
+        $this->assertFalse(AuditPipeline::isInsideWebRoot($this->dir));
+    }
+
+    public function testAFolderUnderTheWebRootIsRecognised(): void
+    {
+        $this->assertTrue(AuditPipeline::isInsideWebRoot(JPATH_ROOT));
+        $this->assertTrue(AuditPipeline::isInsideWebRoot(JPATH_ROOT . '/administrator'));
+        $this->assertTrue(AuditPipeline::isInsideWebRoot($this->dir . '/does-not-exist'), 'an unknown folder counts as unsafe');
+    }
+
     public function testThePackageIsFetchedOneBytePastTheCap(): void
     {
         $pipeline = new AuditPipeline(
