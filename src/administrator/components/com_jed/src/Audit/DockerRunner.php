@@ -79,6 +79,13 @@ class DockerRunner
     }
 
     /**
+     * The `uid:gid` the container runs as; empty to leave it to the image.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private readonly string $containerUser;
+
+    /**
      * @param ProcessRunner $processRunner  Runs the `docker` CLI.
      * @param string        $dockerBinary   Path to the docker binary.
      * @param string        $image          The audit image tag.

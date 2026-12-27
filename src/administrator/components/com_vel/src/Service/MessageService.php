@@ -172,6 +172,31 @@ class MessageService
     }
 
     /**
+     * Give a participant a role and switch their notifications on.
+     *
+     * @param int             $participantId The participant.
+     * @param ParticipantRole $role          The new role.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function promote(int $participantId, ParticipantRole $role): void
+    {
+        $value = $role->value;
+
+        $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->update($this->db->quoteName('#__vel_participants'))
+                ->set($this->db->quoteName('role') . ' = :role')
+                ->set($this->db->quoteName('notify') . ' = 1')
+                ->where($this->db->quoteName('id') . ' = :id')
+                ->bind(':role', $value)
+                ->bind(':id', $participantId, ParameterType::INTEGER)
+        )->execute();
+    }
+
+    /**
      * Issue a fresh token for a participant.
      *
      * @param int $participantId The participant.

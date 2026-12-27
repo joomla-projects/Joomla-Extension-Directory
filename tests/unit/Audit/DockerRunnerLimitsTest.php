@@ -86,6 +86,22 @@ final class DockerRunnerLimitsTest extends TestCase
         $this->assertLessThan($toMegabytes(DockerRunner::MEMORY), $toMegabytes(DockerRunner::WORK_SIZE));
     }
 
+    public function testTheContainerRunsAsTheGivenUserSoItsFilesCanBeDeleted(): void
+    {
+        $command = $this->commandUsed('33:33');
+
+        $this->assertSame('33:33', $this->valueOf($command, '--user'));
+        $this->assertSame('jed-audit:latest', end($command), 'the image comes after all options');
+    }
+
+    public function testWithoutAKnownUserNoUserOptionIsPassed(): void
+    {
+        $command = $this->commandUsed('');
+
+        $this->assertNotContains('--user', $command);
+        $this->assertSame('jed-audit:latest', end($command));
+    }
+
     public function testOnlyDockerOrPodmanCanBeConfiguredAsTheBinary(): void
     {
         $dir  = sys_get_temp_dir() . '/jed-docker-test-' . bin2hex(random_bytes(6));
