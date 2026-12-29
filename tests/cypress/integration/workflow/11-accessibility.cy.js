@@ -63,6 +63,21 @@ describe('Accessibility of the public pages', () => {
     })
   })
 
+  it('starts with a skip link to the main content', () => {
+    cy.visit(siteUrl('index.php?option=com_jed&view=extensions'))
+
+    cy.get('a[href]').first().should('have.class', 'skip-link').focus()
+    cy.focused().should('have.text', 'Skip to main content').then(($link) => {
+      // The link slides in when it gets focus
+      cy.wrap($link).should(() => expect($link[0].getBoundingClientRect().top).to.be.at.least(0))
+    })
+    cy.focused().click()
+
+    cy.location('hash').should('equal', '#content')
+    cy.location('search').should('contain', 'view=extensions')
+    cy.get('main#content').should('exist')
+  })
+
   it('has no serious problem on the catalogue', () => {
     cy.visit(siteUrl('index.php?option=com_jed&view=extensions'))
     cy.get('.card--extension').should('exist')

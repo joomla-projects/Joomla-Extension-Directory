@@ -38,3 +38,20 @@ fieldset.invalid {
   border-color: var(--bs-form-invalid-border-color);
   box-shadow: 0 0 0 0.25rem rgba(var(--bs-danger-rgb), 0.25);
 }
+
+/* Skip link: off screen until it gets keyboard focus, then above the sticky menus (z-index 1001). */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1002;
+}
+
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+
+/* Keep the start of the content below the sticky menus when jumping to it. */
+#content {
+  scroll-margin-top: 8rem;
+}

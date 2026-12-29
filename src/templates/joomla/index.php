@@ -173,6 +173,7 @@ if ($gtmId) : ?>
     <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','<?php echo $gtmId; ?>');</script>
     <!-- End Google Tag Manager -->
 <?php endif; ?>
+<a class="skip-link btn btn-primary" href="#content"><?php echo Text::_('TPL_JOOMLA_SKIP_TO_CONTENT'); ?></a>
 <!-- Top Nav -->
 <nav class="navigation" role="navigation" aria-label="<?php echo Text::_('TPL_JOOMLA_NAV_CROSS_SITE'); ?>">
     <div id="mega-menu" class="navbar navbar-expand-md py-md-1">
