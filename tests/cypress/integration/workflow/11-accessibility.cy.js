@@ -64,7 +64,8 @@ describe('Accessibility of the public pages', () => {
   })
 
   it('starts with a skip link to the main content', () => {
-    cy.visit(siteUrl('index.php?option=com_jed&view=extensions'))
+    // The test site's default template is Cassiopeia
+    cy.visit(siteUrl('index.php?option=com_jed&view=extensions&template=joomla'))
 
     cy.get('a[href]').first().should('have.class', 'skip-link').focus()
     cy.focused().should('have.text', 'Skip to main content').then(($link) => {
