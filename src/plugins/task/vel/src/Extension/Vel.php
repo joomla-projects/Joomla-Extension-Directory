@@ -379,7 +379,9 @@ final class Vel extends CMSPlugin implements SubscriberInterface
     }
 
     /**
-     * Publish one advisory whose disclosure date has passed.
+     * Publish one advisory whose disclosure date has passed - only when a holder of `vel.publish`
+     * declared it ready and nobody changed it since ({@see VelService::approvedForAutoPublish()}):
+     * the routine publishes on a publisher's behalf, not on its own.
      *
      * @param VelService $service The service.
      * @param int        $id      The advisory.
@@ -391,6 +393,12 @@ final class Vel extends CMSPlugin implements SubscriberInterface
     private function publishOnEmbargo(VelService $service, int $id): bool
     {
         try {
+            if (!$service->approvedForAutoPublish($id)) {
+                $this->logTask(Text::sprintf('PLG_TASK_VEL_LOG_EMBARGO_NOT_APPROVED', $id), 'warning');
+
+                return false;
+            }
+
             $service->transition($id, AdvisoryState::PUBLISHED, 0);
 
             return true;
