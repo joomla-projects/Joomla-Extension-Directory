@@ -16,6 +16,7 @@ namespace Jed\Component\Vel\Administrator\Controller;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use Jed\Component\Jed\Administrator\Access\JedAccessHelper;
 use Jed\Component\Vel\Administrator\Enum\ReportState;
 use Jed\Component\Vel\Administrator\Service\ReportService;
 use Joomla\CMS\Factory;
@@ -23,6 +24,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\User\UserFactoryInterface;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use Throwable;
@@ -188,6 +190,18 @@ class ReportController extends FormController
         }
 
         if ($report !== null && (int) $report->reporter_user_id > 0 && $this->app->getIdentity()->authorise('jed.user.ban', 'com_jed')) {
+            // The same limits as the JED's own access list: Super Users and JED staff are not
+            // decided about by every jed.user.ban holder, and nobody decides about themselves.
+            $reporter = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById((int) $report->reporter_user_id);
+
+            if (
+                !class_exists(JedAccessHelper::class)
+                || (int) $reporter->id === (int) $this->app->getIdentity()->id
+                || !JedAccessHelper::mayDecideAbout($this->app->getIdentity(), $reporter)
+            ) {
+                return;
+            }
+
             try {
                 $db   = Factory::getContainer()->get(DatabaseInterface::class);
                 $uid  = (int) $report->reporter_user_id;

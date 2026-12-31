@@ -111,6 +111,21 @@ class ExtensionformController extends FormController
     }
 
     /**
+     * An edit made here is a revision that waits for approval, so it is always reported as submitted.
+     * The parent only says so for a record without an id, and this form posts the id of its listing.
+     *
+     * @param int $recordId The record id.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    protected function setSaveSuccessMessage($recordId): void
+    {
+        parent::setSaveSuccessMessage(0);
+    }
+
+    /**
      * Method to check if you can save the record overridden because the form posts no `id`/`jform[id]`
      * field, so FormController::allowSave()'s own record-id-from-request logic always sees 0 and takes the
      * allowAdd() branch - requiring core.create, the wrong permission for an edit-only form - rather than allowEdit().

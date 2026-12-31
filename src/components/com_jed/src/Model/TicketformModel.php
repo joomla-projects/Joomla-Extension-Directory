@@ -18,6 +18,8 @@ defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Exception;
+use Jed\Component\Jed\Administrator\Access\JedAccessHelper;
+use Jed\Component\Jed\Administrator\Access\Privilege;
 use Jed\Component\Jed\Administrator\Enum\TicketType;
 use Jed\Component\Jed\Site\Helper\JedHelper;
 use Jed\Component\Jed\Site\Helper\TicketHelper;
@@ -143,7 +145,7 @@ class TicketformModel extends FormModel
             if ($table !== false && $table->load($id) && !empty($table->id)) {
                 $user = Factory::getApplication()->getIdentity();
                 $id   = $table->id;
-                if (JedHelper::isAdminOrSuperUser() || $table->created_by == $user->id) {
+                if ($user->authorise('core.edit', 'com_jed') || $table->created_by == $user->id) {
                     // Convert the Table to a clean stdClass.
                     $this->item                       = ArrayHelper::toObject(ArrayHelper::fromObject($table), stdClass::class);
                     $this->item->ticket_messages      = self::getTicketMessages($id);
@@ -203,7 +205,7 @@ class TicketformModel extends FormModel
     {
         $user = Factory::getApplication()->getIdentity();
 
-        if (!$pk || JedHelper::userIDItem($pk, $this->dbtable) || JedHelper::isAdminOrSuperUser())
+        if (!$pk || JedHelper::userIDItem($pk, $this->dbtable) || $user->authorise('core.delete', 'com_jed'))
         {
             if (empty($pk))
             {
@@ -338,13 +340,19 @@ class TicketformModel extends FormModel
         // VEL advisory or an abandonware case and read its master data on their own ticket page.
         [$linkedType, $linkedId] = $this->resolveLinkedItem($data);
 
+        // A report about a listing or a review needs the report privilege (P1-05), the same as
+        // the abandonware and VEL report forms: a ban or a withdrawn privilege stops it here.
+        if (self::isReport((int) ($data['ticket_category_type'] ?? 0), $linkedType)) {
+            JedAccessHelper::assertMay((int) $user->id, Privilege::REPORT);
+        }
+
         $row = [
             'id'                   => 0,
             'ticket_origin'        => 0,
             'ticket_category_type' => (int) ($data['ticket_category_type'] ?? 0),
             'ticket_subject'       => (string) ($data['ticket_subject'] ?? ''),
             'ticket_text'          => (string) ($data['ticket_text'] ?? ''),
-            // The public form has no upload; these are the JED team's fields.
+            // Set by the server, not by the form: an upload can fill these once its file is stored.
             'uploaded_files_preview'  => '',
             'uploaded_files_location' => '',
             // The queue a report is routed to follows from what it is about, not from the form.
@@ -386,6 +394,33 @@ class TicketformModel extends FormModel
         }
 
         return $table->id;
+    }
+
+    /**
+     * Whether a ticket from the public form is a report about a listing or a review.
+     *
+     * The "Reported Review" and "Reported Extension" categories, and any ticket attached to a
+     * review or to a listing - except "My Extension" (category 2), where the submitter asks for
+     * support with a listing of their own.
+     *
+     * @param int $categoryType The ticket category.
+     * @param int $linkedType   The linked item type as resolved by resolveLinkedItem().
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function isReport(int $categoryType, int $linkedType): bool
+    {
+        if (\in_array($categoryType, [9, 10, 14], true)) {
+            return true;
+        }
+
+        if ($linkedType === TicketType::Review->value) {
+            return true;
+        }
+
+        return $linkedType === TicketType::Extension->value && $categoryType !== 2;
     }
 
     /**

@@ -12,6 +12,7 @@
 
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
+
 // phpcs:enable PSR1.Files.SideEffects
 
 /**
@@ -22,7 +23,7 @@ use Joomla\CMS\Router\Route;
 ?>
 
 <h1><?php
-    echo $displayData->ticket_title; ?></h1>
+    echo htmlspecialchars((string) $displayData->ticket_title, ENT_QUOTES, 'UTF-8'); ?></h1>
 
 <div id="ticket-guidelines">
 

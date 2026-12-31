@@ -18,31 +18,20 @@ namespace Jed\Component\Abandonware\Site\Controller;
 
 use Exception;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\MVC\Controller\FormController;
+use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Router\Route;
 use Throwable;
 
 /**
  * The public report form's controller.
  *
+ * A plain controller with one task, `submit`. Not a FormController: its add/edit/save/cancel tasks
+ * assume a record table and an edit view that this form does not have.
+ *
  * @since 4.0.0
  */
-class ReportController extends FormController
+class ReportController extends BaseController
 {
-    /**
-     * @var string
-     *
-     * @since 4.0.0
-     */
-    protected $view_item = 'report';
-
-    /**
-     * @var string
-     *
-     * @since 4.0.0
-     */
-    protected $view_list = 'abandoned';
-
     /**
      * File a report.
      *
@@ -55,7 +44,7 @@ class ReportController extends FormController
         $this->checkToken();
 
         /** @var \Jed\Component\Abandonware\Site\Model\ReportModel $model */
-        $model = $this->getModel('Report');
+        $model = $this->getModel('Report', 'Site', ['ignore_request' => true]);
         $form  = $model->getForm([], false);
         $data  = (array) $this->input->post->get('jform', [], 'array');
 

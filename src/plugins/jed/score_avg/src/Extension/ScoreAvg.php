@@ -61,22 +61,24 @@ final class ScoreAvg extends CMSPlugin implements SubscriberInterface
             return;
         }
 
-        $scores = $event->getArgument('scores', []);
+        $event->setArgument('result', self::average((array) $event->getArgument('scores', [])));
+    }
 
-        if ($scores === []) {
-            $event->setArgument('result', [
-                'score_overall'         => 0,
-                'score_functionality'   => 0,
-                'score_ease_of_use'     => 0,
-                'score_support'         => 0,
-                'score_documentation'   => 0,
-                'score_value_for_money' => 0,
-                'score_count'           => 0,
-            ]);
-
-            return;
-        }
-
+    /**
+     * The unweighted mean of the scored dimensions.
+     *
+     * A dimension a review left unscored (NULL, empty or negative) is not counted as 0: each
+     * dimension is averaged over the reviews that scored it, and the overall score is the mean of
+     * the dimensions that have a value. A dimension nobody scored stays 0.
+     *
+     * @param object[] $scores The published review rows, with `*_score` columns.
+     *
+     * @return array<string, float|int>
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function average(array $scores): array
+    {
         $dimensions = [
             'score_functionality'   => 'functionality_score',
             'score_ease_of_use'     => 'ease_of_use_score',
@@ -86,22 +88,36 @@ final class ScoreAvg extends CMSPlugin implements SubscriberInterface
         ];
 
         $result = [];
+        $scored = [];
 
         foreach ($dimensions as $resultKey => $column) {
-            $sum = 0.0;
+            $sum   = 0.0;
+            $count = 0;
 
             foreach ($scores as $row) {
-                $sum += (float) $row->$column;
+                $value = $row->$column ?? null;
+
+                if ($value === null || $value === '' || !is_numeric($value) || (float) $value < 0) {
+                    continue;
+                }
+
+                $sum += (float) $value;
+                $count++;
             }
 
-            $result[$resultKey] = $sum / \count($scores);
+            $result[$resultKey] = $count > 0 ? $sum / $count : 0;
+
+            if ($count > 0) {
+                $scored[] = $result[$resultKey];
+            }
         }
 
-        // Each row in $scores is now one real review (not a rollup with its own
-        // counter column), so the review count is simply how many rows there are.
-        $result['score_overall'] = array_sum($result) / \count($dimensions);
-        $result['score_count']   = \count($scores);
+        $result['score_overall'] = $scored === [] ? 0 : array_sum($scored) / \count($scored);
 
-        $event->setArgument('result', $result);
+        // Each row in $scores is one real review (not a rollup with its own counter column), so
+        // the review count is simply how many rows there are.
+        $result['score_count'] = \count($scores);
+
+        return $result;
     }
 }

@@ -297,6 +297,55 @@ abstract class JedActionLog
     public const LINK_RECOVERED = 'link.recovered';
 
     /**
+     * The owner of an extension in an abandonware case was contacted and the grace period started. (com_abandonware)
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ABANDONWARE_CONTACT = 'abandonware.contact';
+
+    /**
+     * An abandonware case was concluded: the extension was marked as abandoned. (com_abandonware)
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ABANDONWARE_MARK = 'abandonware.mark';
+
+    /**
+     * An abandonware case was closed with an outcome. (com_abandonware)
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ABANDONWARE_RESOLVE = 'abandonware.resolve';
+
+    /**
+     * The public state of an abandonware case was changed from the case list. (com_abandonware)
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ABANDONWARE_CASE_STATE = 'abandonware.case.state';
+
+    /**
+     * An abandonware case was deleted. (com_abandonware)
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ABANDONWARE_CASE_DELETE = 'abandonware.case.delete';
+
+    /**
+     * The state of an abandonware report was changed. (com_abandonware)
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ABANDONWARE_REPORT_STATE = 'abandonware.report.state';
+
+    /**
+     * An abandonware report was deleted. (com_abandonware)
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const ABANDONWARE_REPORT_DELETE = 'abandonware.report.delete';
+
+    /**
      * Record one administrative decision.
      *
      * Failure is swallowed on purpose. The decision itself is already committed by the time this

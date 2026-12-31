@@ -716,12 +716,14 @@ class ExtensionModel extends ItemModel
             $this->setState('filter.archived', 2);
         }
 
-        // Load state from the request userState on edit or from the passed variable on default
+        // Load state from the request userState on edit or from the passed variable on default.
+        // Not com_jed.edit.extension.id: that is the listing held by the extension form, and
+        // viewing a listing page must not change which listing that form saves to.
         if (Factory::getApplication()->input->get('layout') == 'edit') {
-            $id = $app->getUserState('com_jed.edit.extension.id');
+            $id = $app->getUserState('com_jed.view.extension.id');
         } else {
             $id = $app->getInput()->get('id');
-            $app->setUserState('com_jed.edit.extension.id', $id);
+            $app->setUserState('com_jed.view.extension.id', $id);
         }
 
         $this->setState('extension.id', $id);

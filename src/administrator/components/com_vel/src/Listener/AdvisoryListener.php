@@ -81,7 +81,7 @@ final class AdvisoryListener implements SubscriberInterface
         foreach ($messages->participants((int) $advisory->id, null) as $participant) {
             $role = ParticipantRole::tryFrom((string) $participant->role) ?? ParticipantRole::OTHER;
 
-            if ($role === ParticipantRole::TEAM || (int) $participant->notify !== 1) {
+            if ($role === ParticipantRole::TEAM || $role === ParticipantRole::OTHER || (int) $participant->notify !== 1) {
                 continue;
             }
 

@@ -16,6 +16,7 @@
 				description="PLG_TASK_JED_LINKCHECK_BATCH_SIZE_DESC"
 				default="200"
 				min="1"
+				max="1000"
 				step="1"
 				filter="int"
 			/>
@@ -30,6 +31,17 @@
 				<option value="0">JNO</option>
 				<option value="1">JYES</option>
 			</field>
+			<field
+				name="time_budget"
+				type="number"
+				label="PLG_TASK_JED_LABEL_TIME_BUDGET"
+				description="PLG_TASK_JED_LABEL_TIME_BUDGET_DESC"
+				default="15"
+				min="5"
+				max="300"
+				step="1"
+				filter="int"
+			/>
 		</fieldset>
 	</fields>
 </form>

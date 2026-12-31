@@ -63,7 +63,8 @@ use Throwable;
  * A step holds a lock (`heartbeat`) so two requests never work on one run at once, and a run
  * nobody has stepped for a while is closed as interrupted the next time that feed starts.
  *
- * {@see self::run()} and {@see self::seed()} do a whole pass in one call, for the scheduler.
+ * {@see self::run()} and {@see self::seed()} do a whole pass in one call. The scheduled task uses
+ * {@see self::runPortion()}: one step per run of the task, so a pass spans several runs.
  *
  * @since 4.0.0
  */
@@ -236,6 +237,38 @@ final class FeedRunner
     public function run(FeedSource $source, int $budgetSeconds = 120): object
     {
         return $this->runToEnd($this->start($source), $budgetSeconds);
+    }
+
+    /**
+     * One portion of a delta pass, for the scheduler: join the run of this feed that is going (or
+     * start one), do up to `$budgetSeconds` of work on it, and leave it `running` when work is
+     * left, so the next run of the task goes on where this one stopped.
+     *
+     * Unlike {@see self::run()}, the time budget does not end the pass: a scheduled task can run
+     * inside a web request, where a long pass would hit the server's time limit, so it is done
+     * over several short runs. A run that nobody steps for {@see self::ABANDON_SECONDS} is closed
+     * as interrupted by the next start, as for a run driven from the browser.
+     *
+     * @param FeedSource $source        Which feed.
+     * @param int        $budgetSeconds Seconds of work; checked between requests.
+     *
+     * @return array{run: object, report: array}  The run row and {@see self::report()}; the run
+     *                                            is still `running` when work is left (or when
+     *                                            another request holds it: `busy`).
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function runPortion(FeedSource $source, int $budgetSeconds): array
+    {
+        $run = $this->start($source);
+
+        if ((string) $run->status !== 'running' || empty($run->id)) {
+            return ['run' => $run, 'report' => $this->report($run)];
+        }
+
+        $report = $this->step((int) $run->id, max(1, $budgetSeconds));
+
+        return ['run' => $this->load((int) $run->id) ?? $run, 'report' => $report];
     }
 
     /**

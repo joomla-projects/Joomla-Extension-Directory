@@ -11,6 +11,7 @@
 namespace Joomla\Plugin\SampleData\JedMigrate\Extension;
 
 use Jed\Component\Jed\Administrator\Helper\ContentTypeHelper;
+use Jed\Component\Jed\Administrator\Helper\JedmigrateHelper;
 use Jed\Component\Jed\Administrator\Parser\VideoParser;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Event\Plugin\AjaxEvent;
@@ -492,8 +493,14 @@ final class JedMigrate extends CMSPlugin implements SubscriberInterface
             }
         }
 
+        try {
+            $sql = $this->applySourcePrefix($sql);
+        } catch (\UnexpectedValueException) {
+            return ['success' => false, 'message' => Text::_('PLG_SAMPLEDATA_JED_MIGRATE_ERROR_INVALID_NAME')];
+        }
+
         $db      = $this->getDatabase();
-        $queries = $this->splitQueries($this->applySourcePrefix($sql));
+        $queries = $this->splitQueries($sql);
         $count   = 0;
 
         foreach ($queries as $query) {
@@ -658,8 +665,8 @@ final class JedMigrate extends CMSPlugin implements SubscriberInterface
                         $from === 0 => 'Assigned to ' . $name($to) . $by($event) . '.',
                         default     => 'Reassigned from ' . $name($from) . ' to ' . $name($to) . $by($event) . '.',
                     },
-                    'autoclose'  => 'Closed automatically after ' . (int) ($event['days'] ?? 0) . ' days without a reply.',
-                    default      => null,
+                    'autoclose' => 'Closed automatically after ' . (int) ($event['days'] ?? 0) . ' days without a reply.',
+                    default     => null,
                 };
 
                 if ($text === null) {
@@ -1025,6 +1032,11 @@ final class JedMigrate extends CMSPlugin implements SubscriberInterface
             return Text::_('PLG_SAMPLEDATA_JED_MIGRATE_ERROR_NOT_CONFIGURED');
         }
 
+        // Both go into SQL as identifiers.
+        if (!JedmigrateHelper::isValidIdentifier($database) || !JedmigrateHelper::isValidIdentifier($prefix)) {
+            return Text::_('PLG_SAMPLEDATA_JED_MIGRATE_ERROR_INVALID_NAME');
+        }
+
         $db = $this->getDatabase();
 
         try {
@@ -1060,10 +1072,15 @@ final class JedMigrate extends CMSPlugin implements SubscriberInterface
     {
         $params = ComponentHelper::getParams('com_jed');
 
-        $replacement = (string) $params->get('jed3_db_database_name', '')
-            . '.' . (string) $params->get('jed3_db_prefix', '') . '_';
-
-        return str_replace(self::SOURCE_PLACEHOLDER, $replacement, $sql);
+        // Validated and quoted: the options are read again on every step, not only when
+        // checkSourceDatabase() ran.
+        return JedmigrateHelper::rewriteSourceTables(
+            $sql,
+            self::SOURCE_PLACEHOLDER,
+            (string) $params->get('jed3_db_database_name', ''),
+            (string) $params->get('jed3_db_prefix', ''),
+            $this->getDatabase()
+        );
     }
 
     /**

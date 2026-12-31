@@ -29,15 +29,81 @@ use InvalidArgumentException;
  *     "attachments": [ {"filename": "...", "content": "<base64>", "type": "..."} ],
  *     "id": "<provider id>" }
  *
- * Authenticated by an HMAC-SHA256 of the raw body with the shared secret, sent as
- * `X-VEL-Signature: sha256=<hex>`. The controller that receives the post checks the signature
- * through {@see self::verify()} before anything is parsed.
+ * Authenticated by an HMAC-SHA256 with the shared secret over the Unix timestamp, a dot and the
+ * raw body, sent as two headers (the scheme of com_jed's Identity\PingVerifier):
+ *
+ *   X-VEL-Timestamp: <unix seconds>
+ *   X-VEL-Signature: sha256=<hex of hash_hmac('sha256', timestamp . '.' . body, secret)>
+ *
+ * A timestamp more than {@see self::TOLERANCE} seconds from now is refused, so a captured post
+ * cannot be played back later. The old scheme - the body alone, no timestamp - is accepted only
+ * while the option `webhook_accept_legacy` is on, for a sender that has not been switched over
+ * yet. The controller checks the request through {@see self::check()} before anything is parsed.
  *
  * @since 4.0.0
  */
 final class WebhookReceiver
 {
     /**
+     * How far the timestamp may be from now, in seconds.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const TOLERANCE = 300;
+
+    /**
+     * The signature header a sender is expected to send with a timestamp.
+     *
+     * @param string $secret    The shared secret.
+     * @param string $timestamp The X-VEL-Timestamp header, as sent.
+     * @param string $rawBody   The request body.
+     *
+     * @return string  `sha256=<hex>`.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function sign(string $secret, string $timestamp, string $rawBody): string
+    {
+        return 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $rawBody, $secret);
+    }
+
+    /**
+     * Whether to believe a webhook post.
+     *
+     * @param string $rawBody      The request body.
+     * @param string $signature    The X-VEL-Signature header.
+     * @param string $timestamp    The X-VEL-Timestamp header ('' when absent).
+     * @param string $secret       The configured secret.
+     * @param int    $now          The current Unix time.
+     * @param bool   $acceptLegacy Whether a body-only signature without a timestamp still passes.
+     *
+     * @return string|null  Null when the post is genuine, otherwise why not.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function check(string $rawBody, string $signature, string $timestamp, string $secret, int $now, bool $acceptLegacy = false): ?string
+    {
+        if ($secret === '' || trim($signature) === '') {
+            return 'bad_signature';
+        }
+
+        $timestamp = trim($timestamp);
+
+        if ($timestamp === '') {
+            return $acceptLegacy && self::verify($rawBody, $signature, $secret) ? null : 'missing_timestamp';
+        }
+
+        if (!ctype_digit($timestamp) || abs($now - (int) $timestamp) > self::TOLERANCE) {
+            return 'stale_timestamp';
+        }
+
+        return hash_equals(self::sign($secret, $timestamp, $rawBody), strtolower(trim($signature))) ? null : 'bad_signature';
+    }
+
+    /**
+     * The legacy check: an HMAC of the body alone. Kept for {@see self::check()} with
+     * `$acceptLegacy`; it does not protect against a replayed post.
+     *
      * @param string $rawBody   The request body.
      * @param string $signature The X-VEL-Signature header.
      * @param string $secret    The configured secret.

@@ -47,7 +47,7 @@ echo LayoutHelper::render('review.guidelines', $this->extension_details);
                     // public form in the first place (9.2). Naming the one fieldset means a
                     // field added to "moderation" later cannot leak onto this page by default.
                     echo $this->form->renderFieldset('review');*/
-                    $fieldsets['overview']['title']       = Text::_('COM_JED_REVIEW_OVERVIEW_TITLE') . $this->extension_details->name;
+                    $fieldsets['overview']['title']       = Text::_('COM_JED_REVIEW_OVERVIEW_TITLE') . $this->escape((string) $this->extension_details->name);
                     $fieldsets['overview']['description'] = Text::_('COM_JED_REVIEW_OVERVIEW_DESCR');
                     $fieldsets['overview']['fields']      = ['id',
                             'supply_option_id', 'version',

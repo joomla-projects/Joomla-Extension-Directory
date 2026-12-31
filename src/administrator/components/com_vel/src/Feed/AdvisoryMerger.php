@@ -19,6 +19,7 @@ namespace Jed\Component\Vel\Administrator\Feed;
 use Jed\Component\Vel\Administrator\Cvss\Cvss;
 use Jed\Component\Vel\Administrator\Cvss\CvssException;
 use Jed\Component\Vel\Administrator\Enum\AdvisorySource;
+use Jed\Component\Vel\Administrator\Enum\AdvisoryState;
 use Jed\Component\Vel\Administrator\Enum\CreditRole;
 use Jed\Component\Vel\Administrator\Enum\CveState;
 use Jed\Component\Vel\Administrator\Enum\FeedSource;
@@ -68,6 +69,45 @@ final class AdvisoryMerger
     public function findExisting(FeedRecord $record): ?object
     {
         return (new AdvisoryRepository($this->db))->findByCve($record->externalId);
+    }
+
+    /**
+     * The ACL actions needed to merge a feed record into an advisory in this state. A merge into
+     * a published (or retired, still publicly readable) advisory changes the public record on the
+     * spot - touchPublished() runs after it - so it needs the publisher's right as well.
+     *
+     * @param string $state The advisory's editorial state.
+     *
+     * @return string[]
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function actionsToMergeInto(string $state): array
+    {
+        $actions = ['vel.feeds'];
+
+        if ((AdvisoryState::tryFrom($state) ?? AdvisoryState::DRAFT)->requiresPublishPermission()) {
+            $actions[] = 'vel.publish';
+        }
+
+        return $actions;
+    }
+
+    /**
+     * Keep Joomla shortcodes in third-party text from running. The description is printed
+     * through content.prepare, where `{loadposition ...}`, `{loadmodule ...}` and the like are
+     * expanded by content plugins; a CNA's text must not decide what the advisory page loads.
+     * The braces become character references: they still read as braces, but no plugin matches.
+     *
+     * @param string $html Markup or text from a feed record.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function neutraliseShortcodes(string $html): string
+    {
+        return str_replace(['{', '}'], ['&#123;', '&#125;'], $html);
     }
 
     /**
@@ -141,6 +181,8 @@ final class AdvisoryMerger
             $description = preg_replace('/^(\s*<p[^>]*>)?\s*' . preg_quote($own, '/') . '\s*[-–]?\s*' . preg_quote(strip_tags($title), '/') . '\s*[-–]?\s*/u', '$1', $description) ?? $description;
         }
 
+        $description = self::neutraliseShortcodes($description);
+
         $cvss = $this->cvssColumns($n['cvss'] ?? null);
 
         $id = $this->service->createDraft(array_merge([
@@ -170,15 +212,17 @@ final class AdvisoryMerger
     /**
      * Fill what an advisory lacks from a record.
      *
-     * @param FeedRecord $record   The record.
+     * @param FeedRecord $record     The record.
      * @param int        $advisoryId The advisory.
-     * @param int        $actorId  Who.
+     * @param int        $actorId    Who.
+     * @param bool       $assignCve  Whether the record's CVE id may be put on an advisory that has
+     *                               none (the caller holds `vel.cve`).
      *
      * @return string[]  What was added, as language-key-free sentences for the message.
      *
      * @since 4.0.0
      */
-    public function merge(FeedRecord $record, int $advisoryId, int $actorId = 0): array
+    public function merge(FeedRecord $record, int $advisoryId, int $actorId = 0, bool $assignCve = true): array
     {
         Factory::getApplication()->getLanguage()->load('com_vel', JPATH_ADMINISTRATOR . '/components/com_vel');
 
@@ -212,7 +256,7 @@ final class AdvisoryMerger
         }
 
         // CVE id and state, where the advisory had none.
-        if (empty($advisory->cve_id)) {
+        if (empty($advisory->cve_id) && $assignCve) {
             $this->service->setCve($advisoryId, $record->externalId, CveState::PUBLISHED, mb_substr((string) ($n['assigner'] ?? ''), 0, 64), $n['dates']['reserved'] ?? null, $actorId);
             $added[] = $record->externalId;
         }
@@ -366,7 +410,7 @@ final class AdvisoryMerger
                     str_starts_with($product->element, 'tpl_') => 'template',
                     str_starts_with($product->element, 'lib_') => 'library',
                     str_starts_with($product->element, 'pkg_') => 'package',
-                    default                                     => null,
+                    default                                    => null,
                 };
 
                 if ($product->ext_type === 'plugin' && preg_match('/^plg_([a-z0-9\-]+)_([a-z0-9_\-]+)$/', $product->element, $m)) {

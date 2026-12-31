@@ -15,7 +15,9 @@ namespace Jed\Component\Jed\Administrator\Controller;
 
 use Exception;
 use Jed\Component\Jed\Administrator\Helper\ViewAccess;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
+use Joomla\CMS\Router\Route;
 
 use function defined;
 
@@ -33,6 +35,20 @@ class DisplayController extends BaseController
      * @since 4.0.0
      */
     protected $default_view = 'extensions';
+
+    /**
+     * The views that show one record, with the list each falls back to.
+     *
+     * @var array<string, string>
+     * @since __DEPLOY_VERSION__
+     */
+    private const RECORD_VIEWS = [
+        'extension'      => 'extensions',
+        'extensionimage' => 'extensionimages',
+        'organisation'   => 'organisations',
+        'review'         => 'reviews',
+        'ticket'         => 'tickets',
+    ];
 
     /**
      * Method to display a view.
@@ -55,7 +71,22 @@ class DisplayController extends BaseController
         $vFormat = $document->getType();
         $lName   = $this->input->get('layout', 'default', 'string');
 
-        ViewAccess::check($this->app->getIdentity(), 'com_jed', $lName);
+        ViewAccess::check($this->app->getIdentity(), 'com_jed', $lName, isset(self::RECORD_VIEWS[strtolower($vName)]));
+
+        // Nobody opens an edit layout for a record they did not open through its edit task first
+        // (which checks the right to edit), the same rule com_vel applies.
+        $id   = $this->input->getInt('id', 0);
+        $list = $this->unheldEditFallback($vName, $lName, $id);
+
+        if ($list !== null) {
+            if (!\count($this->app->getMessageQueue())) {
+                $this->setMessage(Text::sprintf('JLIB_APPLICATION_ERROR_UNHELD_ID', $id), 'error');
+            }
+
+            $this->setRedirect(Route::_('index.php?option=com_jed&view=' . $list, false));
+
+            return $this;
+        }
 
         // Get and render the view.
         if ($view = $this->getView($vName, $vFormat)) {
@@ -82,5 +113,33 @@ class DisplayController extends BaseController
         }
 
         return $this;
+    }
+
+    /**
+     * The list to send the user back to when they ask for the edit layout of a record that is not
+     * held for them as opened for editing; null when the request may go ahead.
+     *
+     * @param string $view   The requested view.
+     * @param string $layout The requested layout, as it came in.
+     * @param int    $id     The requested record id.
+     *
+     * @return string|null
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    protected function unheldEditFallback(string $view, string $layout, int $id): ?string
+    {
+        $view = strtolower($view);
+
+        if (
+            $id <= 0
+            || !isset(self::RECORD_VIEWS[$view])
+            || !ViewAccess::isEditLayout(ViewAccess::normaliseLayout($layout))
+            || $this->checkEditId('com_jed.edit.' . $view, $id)
+        ) {
+            return null;
+        }
+
+        return self::RECORD_VIEWS[$view];
     }
 }

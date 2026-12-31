@@ -151,26 +151,28 @@ class HtmlView extends BaseHtmlView
         $this->item->isReport     = false;
         $this->item->ticket_title = Text::_('COM_JED_TICKETFORM_SUBMIT_TICKET');
         if ($linked_id <> -1) {
-            $this->item->isReport = true;
-            $this->item->linked_item_type = $linked_item;
-            $this->item->linked_item_id   = $linked_id;
-            $this->item->vr               = $vr;
-            $ticket_type                  = Text::_('COM_JED_TICKETS_LINKED_ITEM_TYPE_OPTION_UNKNOWN');
+            $this->item->isReport          = true;
+            $this->item->linked_item_type  = $linked_item;
+            $this->item->linked_item_id    = $linked_id;
+            $this->item->vr                = $vr;
+            $ticket_type                   = Text::_('COM_JED_TICKETS_LINKED_ITEM_TYPE_OPTION_UNKNOWN');
             $ticket_selector               = 1;
             if ($linked_item === TicketType::Extension->value) {
-                $ticket_type = Text::_('COM_JED_TICKETS_LINKED_ITEM_TYPE_OPTION_EXTENSION');
-                $ticket_selector  = 10;
+                $ticket_type                 = Text::_('COM_JED_TICKETS_LINKED_ITEM_TYPE_OPTION_EXTENSION');
+                $ticket_selector             = 10;
                 $this->item->allocated_group = 3; //listing specialist
             }
 
             if ($linked_item === TicketType::Review->value) {
-                $ticket_type = Text::_('COM_JED_TICKETS_LINKED_ITEM_TYPE_OPTION_REVIEW');
+                $ticket_type      = Text::_('COM_JED_TICKETS_LINKED_ITEM_TYPE_OPTION_REVIEW');
                 $ticket_selector  = 9;
 
                 $this->item->allocated_group = 4; //review specialist
             }
             $this->item->ticket_category_type = $ticket_selector;
-            $this->item->extension_title = JedHelper::getExtensionTitle($vr);
+            // Only name a listing the visitor may see: the report form is open to guests, and an
+            // unconditional lookup would reveal the names of pending, unpublished or blocked listings.
+            $this->item->extension_title = JedHelper::canViewExtensionById($vr) ? JedHelper::getExtensionTitle($vr) : '';
 
             // A review report names the review; `vr` still carries the extension so the ticket
             // stays attached to the right listing. Without this, two reports about different

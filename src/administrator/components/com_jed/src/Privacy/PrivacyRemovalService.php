@@ -145,6 +145,9 @@ final class PrivacyRemovalService
             return [];
         }
 
+        // Read before anything else: another privacy plugin may already be rewriting the account.
+        $email = $this->accountEmail($userId);
+
         // Organisations first (PRD-09). Where the person is an organisation's primary contact and
         // another active administrator exists, the role - and with it `owner` on every listing of
         // the organisation - passes to that administrator, so those listings are no longer "this
@@ -199,6 +202,9 @@ final class PrivacyRemovalService
 
         // The person's correspondence with the JED team, and their name on anybody else's.
         $report += (new TicketPrivacyService($this->db))->remove($userId, $ticketHandling);
+
+        // Abandonware reports the person filed, and their account on abandonware cases.
+        $report += (new AbandonwarePrivacyService($this->db))->remove($userId, $email);
 
         return $report;
     }
@@ -597,13 +603,7 @@ final class PrivacyRemovalService
      */
     private function deleteLookupsAbout(int $userId): int
     {
-        $email = (string) $this->db->setQuery(
-            $this->db->getQuery(true)
-                ->select($this->db->quoteName('email'))
-                ->from($this->db->quoteName('#__users'))
-                ->where($this->db->quoteName('id') . ' = :uid')
-                ->bind(':uid', $userId, ParameterType::INTEGER)
-        )->loadResult();
+        $email = $this->accountEmail($userId);
 
         if ($email === '') {
             return 0;
@@ -618,6 +618,26 @@ final class PrivacyRemovalService
         )->execute();
 
         return $this->db->getAffectedRows();
+    }
+
+    /**
+     * The account's email address.
+     *
+     * @param int $userId The subject of the request.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function accountEmail(int $userId): string
+    {
+        return (string) $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->select($this->db->quoteName('email'))
+                ->from($this->db->quoteName('#__users'))
+                ->where($this->db->quoteName('id') . ' = :uid')
+                ->bind(':uid', $userId, ParameterType::INTEGER)
+        )->loadResult();
     }
 
     /**

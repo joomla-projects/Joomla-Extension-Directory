@@ -123,23 +123,30 @@ class LinkCheckService
     /**
      * Check a batch of the links that are due.
      *
-     * @param int  $batchSize How many links to check in this run.
-     * @param bool $force     Ignore the interval and take the oldest regardless.
+     * @param int        $batchSize How many links to check in this run.
+     * @param bool       $force     Ignore the interval and take the oldest regardless.
+     * @param float|null $deadline  A microtime(true) value after which no new check is started.
      *
-     * @return array{checked: int, ok: int, hard: int, soft: int, semantic: int, notified: int, escalated: int, recovered: int}
+     * @return array{checked: int, ok: int, hard: int, soft: int, semantic: int, notified: int, escalated: int, recovered: int, stopped: bool}
+     *         `stopped`: the deadline came before the batch was done.
      *
      * @since 4.0.0
      */
-    public function run(int $batchSize = 200, bool $force = false): array
+    public function run(int $batchSize = 200, bool $force = false, ?float $deadline = null): array
     {
         $this->loadLanguage();
 
         $tally = ['checked'  => 0, 'ok' => 0, 'hard' => 0, 'soft' => 0, 'semantic' => 0,
-                  'notified' => 0, 'escalated' => 0, 'recovered' => 0];
+                  'notified' => 0, 'escalated' => 0, 'recovered' => 0, 'stopped' => false];
 
         $lastSeenHost = [];
 
         foreach ($this->due($batchSize, $force) as $link) {
+            if ($deadline !== null && microtime(true) >= $deadline) {
+                $tally['stopped'] = true;
+                break;
+            }
+
             $host = strtolower((string) parse_url($link->url, PHP_URL_HOST));
 
             // Politeness. The batch is ordered by staleness, not by host, so consecutive rows

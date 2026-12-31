@@ -100,7 +100,28 @@ final class PrivacyExportService
             'jed_review_bans'         => $this->reviewBans($userId),
             'jed_ownership_transfers' => $this->transfers($userId),
             'jed_url_checks'          => $this->urlChecks($userId),
-        ] + (new TicketPrivacyService($this->db))->collect($userId));
+        ] + (new TicketPrivacyService($this->db))->collect($userId)
+          + (new AbandonwarePrivacyService($this->db))->collect($userId, $this->accountEmail($userId)));
+    }
+
+    /**
+     * The account's email address, for data sets that also record the address itself.
+     *
+     * @param int $userId The subject of the request.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function accountEmail(int $userId): string
+    {
+        return (string) $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->select($this->db->quoteName('email'))
+                ->from($this->db->quoteName('#__users'))
+                ->where($this->db->quoteName('id') . ' = :uid')
+                ->bind(':uid', $userId, ParameterType::INTEGER)
+        )->loadResult();
     }
 
     /**

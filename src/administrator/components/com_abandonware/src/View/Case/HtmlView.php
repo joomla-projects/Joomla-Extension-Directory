@@ -63,6 +63,15 @@ class HtmlView extends BaseHtmlView
     public int $graceDays = CaseService::DEFAULT_GRACE_DAYS;
 
     /**
+     * Whether marking a case also publishes it unless told otherwise; the default of the checkbox.
+     *
+     * @var bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public bool $autoPublish = false;
+
+    /**
      * @param string|null $tpl The template name.
      *
      * @return void
@@ -99,8 +108,9 @@ class HtmlView extends BaseHtmlView
         ];
 
         // From the container, not from the model: BaseDatabaseModel::getDatabase() is protected.
-        $this->graceDays = (new CaseService(Factory::getContainer()->get(DatabaseInterface::class)))
-            ->option('grace_days', CaseService::DEFAULT_GRACE_DAYS);
+        $service           = new CaseService(Factory::getContainer()->get(DatabaseInterface::class));
+        $this->graceDays   = CaseService::effectiveGraceDays(0, $service->option('grace_days', CaseService::DEFAULT_GRACE_DAYS));
+        $this->autoPublish = (bool) $service->option('auto_publish', 0);
 
         $this->addToolbar();
 

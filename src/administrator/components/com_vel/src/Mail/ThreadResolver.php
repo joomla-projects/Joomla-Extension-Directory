@@ -41,9 +41,9 @@ use Joomla\Database\ParameterType;
  */
 class ThreadResolver
 {
-    public const RESULT_REPLY    = 'reply';
-    public const RESULT_NEW      = 'new_report';
-    public const RESULT_SKIPPED  = 'skipped';
+    public const RESULT_REPLY     = 'reply';
+    public const RESULT_NEW       = 'new_report';
+    public const RESULT_SKIPPED   = 'skipped';
     public const RESULT_DUPLICATE = 'duplicate';
 
     /**
@@ -168,7 +168,10 @@ class ThreadResolver
         $email    = mb_strtolower(trim($mail->fromEmail));
 
         // The sender is a participant if they are already in the case; otherwise they join as
-        // "other" so the team sees who wrote, and a team member decides what they are.
+        // "other" so the team sees who wrote, and a team member decides what they are. Anybody
+        // can put a case reference in a subject line, so such a sender is recorded without
+        // notifications and, as "other", reads and receives nothing of the case
+        // (MessageVisibility::readableBy(), MessageService::deliver()).
         $known = null;
 
         foreach ($messages->participants($advisoryId, $reportId) as $participant) {
@@ -180,7 +183,7 @@ class ThreadResolver
         }
 
         if ($known === null) {
-            $known = $messages->ensureParticipant($advisoryId, $reportId, ParticipantRole::OTHER, $mail->fromName, $email)['participant'];
+            $known = $messages->ensureParticipant($advisoryId, $reportId, ParticipantRole::OTHER, $mail->fromName, $email, null, false)['participant'];
         }
 
         $role       = ParticipantRole::tryFrom((string) $known->role) ?? ParticipantRole::OTHER;

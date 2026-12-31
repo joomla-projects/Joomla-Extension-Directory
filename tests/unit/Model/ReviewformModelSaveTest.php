@@ -143,6 +143,24 @@ final class ReviewformModelSaveTest extends TestCase
     }
 
     /**
+     * A moderator editing somebody else's review leaves the reviewer's address in place, and
+     * being a moderator is an ACL action, not membership of a hard-coded group.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function testAnotherEditorKeepsTheReviewersAddress(): void
+    {
+        $this->assertMatchesRegularExpression(
+            '/if \(!\$isAuthor\) \{\s*unset\(\$data\[\x27ip_address\x27\]\);/',
+            $this->saveBody
+        );
+        $this->assertStringContainsString("authorise('core.edit', 'com_jed')", $this->saveBody);
+        $this->assertStringNotContainsString('isAdminOrSuperUser', $this->saveBody);
+    }
+
+    /**
      * A review id is a review id.
      *
      * The fallback to `getState('extension.id')` made the edit branch capable of loading an

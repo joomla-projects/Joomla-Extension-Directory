@@ -85,6 +85,29 @@ describe('Workflow part 6: extension detail page', { testIsolation: false }, () 
     cy.get('article a[href="#"]').should('not.exist')
   })
 
+  it('aligns score values with the extension facts on desktop and mobile', () => {
+    ;[1280, 375].forEach((width) => {
+      cy.viewport(width, 900)
+      openDetail()
+
+      cy.get('.jed-extension-facts').then(($facts) => {
+        const fact = $facts.find('dd')[0]
+        const factStyle = getComputedStyle(fact)
+        const factStart = fact.getBoundingClientRect().left + parseFloat(factStyle.paddingLeft)
+
+        cy.wrap($facts).next('dl').find('dd').should('have.length', 6).each(($score) => {
+          const score = $score[0]
+          const scoreStyle = getComputedStyle(score)
+          const scoreStart = score.getBoundingClientRect().left + parseFloat(scoreStyle.paddingLeft)
+
+          expect(scoreStyle.textAlign, 'score text alignment').to.equal(factStyle.textAlign)
+          expect(scoreStart, 'score column alignment').to.be.closeTo(factStart, 1)
+        })
+      })
+      cy.viewport(Cypress.config('viewportWidth'), Cypress.config('viewportHeight'))
+    })
+  })
+
   it('lets the developer fill the URLs in, and shows exactly those', () => {
     cy.doAdministratorLogin(Cypress.env('username'), Cypress.env('password'), false)
     openAdminExtension()

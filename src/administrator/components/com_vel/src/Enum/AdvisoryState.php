@@ -102,6 +102,20 @@ enum AdvisoryState: string
     }
 
     /**
+     * The ACL action needed to change what an advisory in this state says about its product's
+     * status (`setstatus`): once it is public, or has been, the status is part of the public
+     * record (site, feeds, check API, dataset) and changing it is a publishing decision.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function statusChangeAction(): string
+    {
+        return $this->requiresPublishPermission() ? 'vel.publish' : 'core.edit.state';
+    }
+
+    /**
      * @return bool  Whether anything outside the backend may see an advisory in this state.
      *
      * @since 4.0.0

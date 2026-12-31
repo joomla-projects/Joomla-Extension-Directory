@@ -20,6 +20,7 @@ use Exception;
 use Jed\Component\Jed\Administrator\MediaHandling\ImageSize;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Filter\InputFilter;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Helper\ContentHelper;
 use Joomla\CMS\Helper\TagsHelper;
@@ -49,7 +50,7 @@ class JedHelper extends ContentHelper
      */
     public static function addConfigToolbar(Toolbar $bar, string $caller=''): void
     {
-        if($caller == '') {
+        if ($caller == '') {
             $bar->linkButton('tickets')->text(Text::_('COM_JED_TITLE_TICKETS'))->url('index.php?option=com_jed&view=tickets')->icon('fa fa-ticket-alt');
         }
 
@@ -183,6 +184,65 @@ class JedHelper extends ContentHelper
         }
 
         return (string) $converter->convert($text);
+    }
+
+    /**
+     * Tags kept by {@see self::filterHtml()}: text formatting, lists, quotes, code, tables, links.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const HTML_ALLOWED_TAGS = [
+        'p', 'br', 'hr', 'div', 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'small', 'sub', 'sup',
+        'code', 'pre', 'kbd', 'samp', 'mark', 'blockquote', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+        'details', 'summary',
+        'h2', 'h3', 'h4', 'h5', 'h6', 'a',
+        'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+    ];
+
+    /**
+     * Attributes kept by {@see self::filterHtml()}. No `style`, no event handlers, no `src`.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const HTML_ALLOWED_ATTRIBUTES = ['href', 'title', 'colspan', 'rowspan', 'lang', 'dir'];
+
+    /**
+     * Filter stored HTML that is meant to be shown as HTML - ticket messages, notes, JED Checker
+     * findings - through a strict allowlist at render time.
+     *
+     * The text was filtered when it was saved, but by whatever filter applied to the author's
+     * group then, and rows imported from JED3 were never filtered at all. Filtering again where it
+     * is printed makes the output safe whatever the stored row contains.
+     *
+     * @param string|null $html       The stored HTML.
+     * @param bool        $allowClass Also keep `class` attributes, for markup produced by the JED
+     *                                itself (JED Checker findings) that relies on them for layout.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function filterHtml(?string $html, bool $allowClass = false): string
+    {
+        if ($html === null || $html === '') {
+            return '';
+        }
+
+        $attributes = self::HTML_ALLOWED_ATTRIBUTES;
+
+        if ($allowClass) {
+            $attributes[] = 'class';
+        }
+
+        $filter = new InputFilter(
+            self::HTML_ALLOWED_TAGS,
+            $attributes,
+            InputFilter::ONLY_ALLOW_DEFINED_TAGS,
+            InputFilter::ONLY_ALLOW_DEFINED_ATTRIBUTES,
+            1
+        );
+
+        return (string) $filter->clean($html, 'html');
     }
 
     /**
@@ -713,9 +773,15 @@ class JedHelper extends ContentHelper
     /**
      * Checks whether or not a user is manager or super user
      *
+     * Direct membership of the stock groups 7 and 8 only: a custom JED team group gets nothing
+     * and every Administrator gets everything. Do not use it for authorisation; ask the ACL
+     * (core.edit, core.edit.state, core.delete on com_jed) instead.
+     *
      * @return bool
      *
      * @since 4.0.0
+     *
+     * @deprecated  __DEPLOY_VERSION__ Use the user's authorise() with a com_jed action.
      */
     public static function isAdminOrSuperUser(): bool
     {

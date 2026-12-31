@@ -115,7 +115,7 @@ if ($saveOrder) {
 
                             <td>
 
-                                <?php echo $item->categorytype_string; ?>
+                                <?php echo $this->escape((string) $item->categorytype_string); ?>
                             </td>
                             <td>
                                 <?php if (isset($item->checked_out) && $item->checked_out && ($canEdit || $canChange)) : ?>
@@ -141,25 +141,25 @@ if ($saveOrder) {
 
                             <td>
 
-                                <?php echo $item->created_by; ?>
+                                <?php echo $this->escape((string) $item->created_by); ?>
                             </td>
                             <td>
 
-                                <?php echo $item->ticket_status; ?>
+                                <?php echo $this->escape((string) $item->ticket_status); ?>
                             </td>
 
 
                             <td>
 
-                                <?php echo $item->ticketallocatedgroup_string; ?>
+                                <?php echo $this->escape((string) $item->ticketallocatedgroup_string); ?>
                             </td>
                             <td>
 
-                                <?php echo $item->allocated_to; ?>
+                                <?php echo $this->escape((string) $item->allocated_to); ?>
                             </td>
                             <td>
 
-                                <?php echo $item->ticketlinkeditemtypes_string; ?>
+                                <?php echo $this->escape((string) $item->ticketlinkeditemtypes_string); ?>
                             </td>
 
 

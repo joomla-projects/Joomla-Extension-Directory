@@ -19,6 +19,7 @@ use Jed\Component\Jed\Administrator\Identity\IdentityLinks;
 use Jed\Component\Jed\Administrator\Identity\PingVerifier;
 use Jed\Component\Jed\Administrator\Identity\PrivilegedAccounts;
 use Jed\Component\Jed\Administrator\Organisation\OrganisationService;
+use Jed\Component\Jed\Administrator\Privacy\AbandonwarePrivacyService;
 use Joomla\Application\ApplicationEvents;
 use Joomla\CMS\Application\ConsoleApplication;
 use Joomla\CMS\Event\Plugin\AjaxEvent;
@@ -165,6 +166,16 @@ final class Jedidentity extends CMSPlugin implements SubscriberInterface
                 (new OrganisationService($db))->handleErasure($userId);
             } catch (Throwable $e) {
                 $this->log(sprintf('organisation clean-up for deleted account %d failed: %s', $userId, $e->getMessage()));
+            }
+        }
+
+        // Abandonware reports (com_abandonware): the reporter's name, address, organisation and
+        // address hash do not outlive the account.
+        if (class_exists(AbandonwarePrivacyService::class)) {
+            try {
+                (new AbandonwarePrivacyService($db))->remove($userId, (string) ($event->getUser()['email'] ?? ''));
+            } catch (Throwable $e) {
+                $this->log(sprintf('abandonware clean-up for deleted account %d failed: %s', $userId, $e->getMessage()));
             }
         }
     }

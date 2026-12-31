@@ -31,6 +31,37 @@ const scan = () => {
 }
 
 describe('Accessibility of the public pages', () => {
+  it('gives footer social icons at least 3:1 contrast against the gradient', () => {
+    cy.visit(siteUrl(''))
+
+    cy.get('.footer').then(($footer) => {
+      const gradient = getComputedStyle($footer[0]).backgroundImage
+      const backgrounds = gradient.match(/rgba?\([^)]+\)/g)
+      expect(backgrounds, 'footer gradient colours').to.have.length.at.least(2)
+
+      const luminance = (colour) => {
+        const channels = colour.match(/[\d.]+/g).slice(0, 3).map((value) => {
+          const channel = Number(value) / 255
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+        })
+
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+      }
+
+      cy.wrap($footer).find('.soc a').should('have.length.at.least', 1).each(($link) => {
+        const icon = $link.find('[aria-hidden="true"], svg')[0]
+        expect(icon, 'social icon').to.exist
+        const foreground = luminance(getComputedStyle(icon).color)
+
+        backgrounds.forEach((background) => {
+          const value = luminance(background)
+          const contrast = (Math.max(foreground, value) + 0.05) / (Math.min(foreground, value) + 0.05)
+          expect(contrast, 'icon contrast').to.be.at.least(3)
+        })
+      })
+    })
+  })
+
   it('has no serious problem on the catalogue', () => {
     cy.visit(siteUrl('index.php?option=com_jed&view=extensions'))
     cy.get('.card--extension').should('exist')

@@ -133,7 +133,7 @@ class TicketmessageformModel extends FormModel
         {
             $user = Factory::getApplication()->getIdentity();
 
-            if (!$pk || JedHelper::userIDItem($pk, $this->dbtable) || JedHelper::isAdminOrSuperUser())
+            if (!$pk || JedHelper::userIDItem($pk, $this->dbtable) || $user->authorise('core.delete', 'com_jed'))
             {
                 if (empty($pk))
                 {
@@ -249,10 +249,7 @@ class TicketmessageformModel extends FormModel
             if ($table !== false && $table->load($id) && ! empty($table->id)) {
                 $user = Factory::getApplication()->getIdentity();
 
-                if (
-                    JedHelper::isAdminOrSuperUser() || $table->created_by == Factory::getApplication()->getIdentity(
-                    )->id
-                ) {
+                if ($user->authorise('core.edit', 'com_jed') || $table->created_by == $user->id) {
                     $canEdit = $user->authorise('core.edit', 'com_jed') || $user->authorise('core.create', 'com_jed');
 
                     if (! $canEdit && $user->authorise('core.edit.own', 'com_jed')) {
@@ -301,7 +298,7 @@ class TicketmessageformModel extends FormModel
 
         $isLoggedIn = JedHelper::isLoggedIn();
 
-        if (! $id || JedHelper::userIDItem($id, $this->dbtable) || JedHelper::isAdminOrSuperUser() && $isLoggedIn) {
+        if (! $id || JedHelper::userIDItem($id, $this->dbtable) || Factory::getApplication()->getIdentity()->authorise('core.edit', 'com_jed') && $isLoggedIn) {
             $table = $this->getTable();
 
             if ($table->save($data) === true) {

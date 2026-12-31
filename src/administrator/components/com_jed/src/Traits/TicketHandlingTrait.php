@@ -20,10 +20,12 @@ use Jed\Component\Jed\Site\Helper\JedHelper;
 use Jed\Component\Jed\Administrator\Enum\TicketType;
 use Jed\Component\Jed\Administrator\Model\TicketmessageModel;
 use Jed\Component\Jed\Administrator\Model\TicketModel;
+use Jed\Component\Jed\Administrator\Organisation\MembershipState;
 use Jed\Component\Jed\Administrator\Table\TicketTable;
 use Jed\Component\Jed\Site\Helper\TicketHelper;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseDriver;
+use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 
 /**
@@ -127,20 +129,28 @@ trait TicketHandlingTrait
     public function recordOnLinkedTicket(TicketType $type, int $itemId, string $subject, string $html, ?int $status = null): int
     {
         /** @var DatabaseDriver $db */
-        $db       = Factory::getContainer()->get(DatabaseDriver::class);
-        $typeId   = $type->value;
-        $ticketId = (int) $db->setQuery(
-            $db->getQuery(true)
-                ->select($db->quoteName('id'))
-                ->from($db->quoteName('#__jed_tickets'))
-                ->where($db->quoteName('linked_item_type') . ' = :type')
-                ->where($db->quoteName('linked_item_id') . ' = :item')
-                ->order($db->quoteName('id') . ' DESC')
-                ->bind(':type', $typeId, ParameterType::INTEGER)
-                ->bind(':item', $itemId, ParameterType::INTEGER),
-            0,
-            1
-        )->loadResult();
+        $db     = Factory::getContainer()->get(DatabaseDriver::class);
+        $typeId = $type->value;
+        $query  = $db->getQuery(true)
+            ->select($db->quoteName('t.id'))
+            ->from($db->quoteName('#__jed_tickets', 't'))
+            ->where($db->quoteName('t.linked_item_type') . ' = :type')
+            ->where($db->quoteName('t.linked_item_id') . ' = :item')
+            ->order($db->quoteName('t.id') . ' DESC')
+            ->bind(':type', $typeId, ParameterType::INTEGER)
+            ->bind(':item', $itemId, ParameterType::INTEGER);
+
+        // Anybody can open a ticket about a listing - a report, for instance. A decision about the
+        // listing is meant for its developer, so only a ticket opened by an active member of the
+        // organisation that owns the listing qualifies, never the newest ticket of a third party.
+        if ($type === TicketType::Extension) {
+            $query->innerJoin(
+                $db->quoteName('#__jed_extensions', 'e'),
+                $db->quoteName('e.id') . ' = ' . $db->quoteName('t.linked_item_id')
+            )->where(self::ticketByListingMemberCondition($db));
+        }
+
+        $ticketId = (int) $db->setQuery($query, 0, 1)->loadResult();
 
         if ($ticketId === 0) {
             return 0;
@@ -169,5 +179,29 @@ trait TicketHandlingTrait
         }
 
         return $ticketId;
+    }
+
+    /**
+     * SQL condition: the ticket aliased `t` was opened by an active member of the organisation
+     * owning the listing aliased `e` - or, for a listing not migrated to organisations yet, by
+     * its `owner`.
+     *
+     * @param DatabaseInterface $db The database.
+     *
+     * @return string
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function ticketByListingMemberCondition(DatabaseInterface $db): string
+    {
+        $membership = 'EXISTS (SELECT 1 FROM ' . $db->quoteName('#__jed_organisation_members', 'tom')
+            . ' WHERE ' . $db->quoteName('tom.organisation_id') . ' = ' . $db->quoteName('e.organisation_id')
+            . ' AND ' . $db->quoteName('tom.user_id') . ' = ' . $db->quoteName('t.created_by')
+            . ' AND ' . $db->quoteName('tom.state') . ' = ' . MembershipState::ACTIVE->value . ')';
+
+        $legacy = '(' . $db->quoteName('e.organisation_id') . ' IS NULL AND '
+            . $db->quoteName('e.owner') . ' = ' . $db->quoteName('t.created_by') . ')';
+
+        return '(' . $membership . ' OR ' . $legacy . ')';
     }
 }

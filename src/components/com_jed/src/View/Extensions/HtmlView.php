@@ -37,7 +37,7 @@ class HtmlView extends BaseHtmlView
 
     public mixed $filterForm = null;
 
-    protected array $activeFilters = [];
+    public array $activeFilters = [];
 
     /**
      * Display the view
@@ -76,6 +76,8 @@ class HtmlView extends BaseHtmlView
             // "Compatible with Joomla N" menu items fix the version.
             if ($this->state->get('filter.joomla_version_fixed')) {
                 $this->filterForm->removeField('joomla_version', 'filter');
+            } elseif ((string) $this->state->get('filter.joomla_version') !== '') {
+                $this->activeFilters['joomla_version'] = $this->state->get('filter.joomla_version');
             }
         }
 

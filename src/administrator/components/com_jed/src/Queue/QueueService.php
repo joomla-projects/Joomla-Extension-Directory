@@ -36,6 +36,15 @@ class QueueService
     private const MAX_ATTEMPTS = 3;
 
     /**
+     * Job types that only run when the scheduler runs from the command line. An audit runs a
+     * container for up to the job timeout (15 minutes by default), far past any web request's
+     * time limit, so a lazy-scheduler or web-cron run leaves these pending for a CLI run.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public const CLI_ONLY_TYPES = ['extension.audit'];
+
+    /**
      * @param DatabaseInterface $db The database connector object.
      *
      * @since 4.0.0
@@ -79,14 +88,15 @@ class QueueService
      * Reclaim jobs stuck 'running' past the timeout, then atomically claim up to
      * $limit pending jobs so overlapping scheduler ticks cannot double-process a job.
      *
-     * @param int $limit             Maximum number of jobs to claim.
-     * @param int $jobTimeoutSeconds Seconds after which a 'running' job is considered stuck.
+     * @param int      $limit             Maximum number of jobs to claim.
+     * @param int      $jobTimeoutSeconds Seconds after which a 'running' job is considered stuck.
+     * @param string[] $excludeTypes      Job types to leave pending (e.g. {@see CLI_ONLY_TYPES} in a web request).
      *
      * @return object[] The claimed job rows.
      *
      * @since 4.0.0
      */
-    public function claimBatch(int $limit, int $jobTimeoutSeconds): array
+    public function claimBatch(int $limit, int $jobTimeoutSeconds, array $excludeTypes = []): array
     {
         $this->reclaimStuckJobs($jobTimeoutSeconds);
 
@@ -98,6 +108,11 @@ class QueueService
             ->where($db->quoteName('status') . ' = ' . $db->quote('pending'))
             ->order($db->quoteName('created') . ' ASC')
             ->setLimit($limit);
+
+        if ($excludeTypes !== []) {
+            $query->whereNotIn($db->quoteName('type'), array_values($excludeTypes), ParameterType::STRING);
+        }
+
         $ids = $db->setQuery($query)->loadColumn();
 
         $claimed = [];
@@ -127,6 +142,46 @@ class QueueService
         }
 
         return $claimed;
+    }
+
+    /**
+     * The job types a run may not claim.
+     *
+     * @param bool $fromCli Whether the run is a command-line run.
+     *
+     * @return string[]
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function excludedTypes(bool $fromCli): array
+    {
+        return $fromCli ? [] : self::CLI_ONLY_TYPES;
+    }
+
+    /**
+     * How many jobs are pending, per type.
+     *
+     * @return array<string, int>
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function countPendingByType(): array
+    {
+        $db = $this->db;
+
+        $query = $db->getQuery(true)
+            ->select([$db->quoteName('type'), 'COUNT(*) AS ' . $db->quoteName('pending')])
+            ->from($db->quoteName('#__jed_queue_jobs'))
+            ->where($db->quoteName('status') . ' = ' . $db->quote('pending'))
+            ->group($db->quoteName('type'));
+
+        $counts = [];
+
+        foreach ($db->setQuery($query)->loadObjectList() as $row) {
+            $counts[(string) $row->type] = (int) $row->pending;
+        }
+
+        return $counts;
     }
 
     /**

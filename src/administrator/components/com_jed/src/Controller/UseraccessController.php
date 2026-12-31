@@ -13,12 +13,14 @@ namespace Jed\Component\Jed\Administrator\Controller;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use Jed\Component\Jed\Administrator\Access\JedAccessHelper;
 use Jed\Component\Jed\Administrator\Access\Privilege;
 use Jed\Component\Jed\Administrator\Model\UseraccessModel;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\User\UserFactoryInterface;
 use Throwable;
 
 /**
@@ -146,6 +148,16 @@ class UseraccessController extends BaseController
         // themselves. Another team member has to make that call.
         if ($userId > 0 && $userId === (int) $app->getIdentity()->id) {
             $app->enqueueMessage(Text::_('COM_JED_USERACCESS_ERROR_SELF'), 'error');
+            $this->setRedirect($this->listUrl());
+
+            return;
+        }
+
+        // Super Users and JED staff are not decided about by every jed.user.ban holder.
+        $target = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($userId);
+
+        if (!JedAccessHelper::mayDecideAbout($app->getIdentity(), $target)) {
+            $app->enqueueMessage(Text::_('COM_JED_USERACCESS_ERROR_PROTECTED'), 'error');
             $this->setRedirect($this->listUrl());
 
             return;

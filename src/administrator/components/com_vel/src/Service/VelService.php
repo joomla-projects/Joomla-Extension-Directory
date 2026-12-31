@@ -26,6 +26,7 @@ use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
+use Joomla\CMS\User\UserFactoryInterface;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use RuntimeException;
@@ -283,6 +284,12 @@ class VelService
 
         $this->writeState($advisoryId, $next, $actorId);
 
+        // A revision for every move to "ready": who declared it ready, with exactly what content.
+        // The auto-publish routine reads it back ({@see self::approvedForAutoPublish()}).
+        if ($next === AdvisoryState::READY) {
+            $this->snapshot($advisoryId, $actorId);
+        }
+
         $this->dispatch('onVelAdvisoryStateChanged', $this->load($advisoryId) ?? $advisory, $actorId, [
             'from' => $current->value,
             'to'   => $next->value,
@@ -467,6 +474,132 @@ class VelService
         $this->snapshot($advisoryId, $actorId);
 
         $this->dispatch('onVelAdvisoryUpdated', $this->repository->find($advisoryId) ?? $advisory, $actorId);
+    }
+
+    /**
+     * After a "ready" advisory has been saved: write a revision, so the last revision names who
+     * last changed the content that is waiting for publication. Called by the model.
+     *
+     * @param int $advisoryId The advisory.
+     * @param int $actorId    Who.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function touchReady(int $advisoryId, int $actorId): void
+    {
+        $advisory = $this->load($advisoryId);
+
+        if ($advisory === null || (string) $advisory->state !== AdvisoryState::READY->value) {
+            return;
+        }
+
+        $this->snapshot($advisoryId, $actorId);
+    }
+
+    /**
+     * Whether the auto-publish routine may publish this "ready" advisory on behalf of a publisher.
+     *
+     * It may when the advisory's last revision was written in "ready" by somebody who holds
+     * `vel.publish` now (they moved it to ready, or saved it while ready), and the advisory still
+     * says exactly what that revision says. Anything that changed it afterwards - an editor's
+     * save, a status or CVE change, a feed merge, a disclosure date set by the vendor
+     * notification - leaves the content different from the approved revision, or puts a newer
+     * revision by somebody else on top, and the advisory then waits for a publisher by hand.
+     *
+     * @param int $advisoryId The advisory.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function approvedForAutoPublish(int $advisoryId): bool
+    {
+        $advisory = $this->repository->find($advisoryId);
+
+        if ($advisory === null || (string) $advisory->state !== AdvisoryState::READY->value) {
+            return false;
+        }
+
+        $revision = $this->db->setQuery(
+            $this->db->getQuery(true)
+                ->select($this->db->quoteName(['state', 'snapshot', 'created_by']))
+                ->from($this->db->quoteName('#__vel_advisory_history'))
+                ->where($this->db->quoteName('advisory_id') . ' = :id')
+                ->bind(':id', $advisoryId, ParameterType::INTEGER)
+                ->order($this->db->quoteName('revision') . ' DESC'),
+            0,
+            1
+        )->loadObject();
+
+        if ($revision === null || (string) $revision->state !== AdvisoryState::READY->value || (int) $revision->created_by <= 0) {
+            return false;
+        }
+
+        try {
+            $approver = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById((int) $revision->created_by);
+        } catch (Throwable $e) {
+            return false;
+        }
+
+        if ((int) $approver->id <= 0 || (int) $approver->block === 1 || !$approver->authorise('vel.publish', 'com_vel')) {
+            return false;
+        }
+
+        $approved = json_decode((string) $revision->snapshot);
+
+        return \is_object($approved) && self::approvalFingerprint($approved) === self::approvalFingerprint($advisory);
+    }
+
+    /**
+     * What an approval covers: the advisory with its children, without the bookkeeping that
+     * changes without changing what the advisory says (state, modification stamps, check-out,
+     * hits, internal notes, the derived CVE JSON, the assignee, the JED ticket link) and without
+     * the child rows' own ids, which every save renews.
+     *
+     * @param object|array $advisory The advisory with children, as the repository loads it or as
+     *                               a revision snapshot holds it.
+     *
+     * @return string  A hash.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function approvalFingerprint(object|array $advisory): string
+    {
+        $data = json_decode((string) json_encode($advisory, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), true);
+
+        if (!\is_array($data)) {
+            return '';
+        }
+
+        foreach (['state', 'modified', 'modified_by', 'checked_out', 'checked_out_time', 'hits', 'internal_notes', 'published_json', 'date_updated', 'assigned_to', 'jed_ticket_id'] as $bookkeeping) {
+            unset($data[$bookkeeping]);
+        }
+
+        $strip = static function (array $rows) use (&$strip): array {
+            $clean = [];
+
+            foreach ($rows as $key => $value) {
+                if (\in_array($key, ['id', 'advisory_id', 'product_id'], true)) {
+                    continue;
+                }
+
+                $clean[$key] = \is_array($value) ? $strip($value) : $value;
+            }
+
+            return $clean;
+        };
+
+        foreach ($data as $key => $value) {
+            if (\is_array($value)) {
+                $data[$key] = $strip($value);
+            }
+        }
+
+        ksort($data);
+
+        return hash('sha256', (string) json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
     /**
@@ -835,18 +968,18 @@ class VelService
         $now = Factory::getDate()->toSql();
 
         $row = (object) array_merge([
-            'title'         => '',
-            'alias'         => '',
-            'state'         => AdvisoryState::DRAFT->value,
-            'status'        => AdvisoryStatus::LIVE->value,
-            'description'   => '',
-            'exploited'     => 'unknown',
-            'discovery'     => 'UNKNOWN',
-            'cve_state'     => CveState::NONE->value,
-            'cve_assigner'  => '',
-            'source'        => $source->value,
-            'created'       => $now,
-            'created_by'    => $actorId,
+            'title'        => '',
+            'alias'        => '',
+            'state'        => AdvisoryState::DRAFT->value,
+            'status'       => AdvisoryStatus::LIVE->value,
+            'description'  => '',
+            'exploited'    => 'unknown',
+            'discovery'    => 'UNKNOWN',
+            'cve_state'    => CveState::NONE->value,
+            'cve_assigner' => '',
+            'source'       => $source->value,
+            'created'      => $now,
+            'created_by'   => $actorId,
         ], $data);
 
         $row->source = $source->value;

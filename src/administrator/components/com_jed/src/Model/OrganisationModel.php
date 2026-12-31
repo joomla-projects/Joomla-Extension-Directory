@@ -138,7 +138,9 @@ class OrganisationModel extends AdminModel
                 $id = $service->create($data, (int) ($data['primary_user_id'] ?? 0), false, $actorId);
             }
 
-            if (isset($data['state'])) {
+            // Enabling or disabling is a staff decision; only ask for it when the state changes,
+            // so an administrator of the organisation can still save its details.
+            if (isset($data['state']) && (int) $data['state'] !== (int) ($service->find($id)->state ?? -1)) {
                 $service->setState($id, (int) $data['state'] === 1, $actorId);
             }
         } catch (RuntimeException $e) {

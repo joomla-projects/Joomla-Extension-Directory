@@ -18,6 +18,7 @@ namespace Jed\Component\Abandonware\Administrator\Controller;
 
 use Jed\Component\Abandonware\Administrator\Enum\CaseStatus;
 use Jed\Component\Abandonware\Administrator\Enum\Resolution;
+use Jed\Component\Abandonware\Administrator\Log\DecisionLog;
 use Jed\Component\Abandonware\Administrator\Service\CaseService;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
@@ -93,6 +94,10 @@ class CaseController extends FormController
             return;
         }
 
+        $this->logDecision(DecisionLog::CONTACT, $caseId, static fn (object $case): array => [
+            'detail' => (string) ($case->grace_until ?? ''),
+        ]);
+
         // Whether the mail went out is not the same fact as whether the attempt was recorded, and
         // the team has to be able to tell them apart: a case with a recorded attempt that nobody
         // received is the one where the grace period is running against a developer who was never
@@ -123,6 +128,8 @@ class CaseController extends FormController
             return;
         }
 
+        // The form always posts `publish` (a hidden 0 before the checkbox), so an unticked box is
+        // an explicit "no". Only a caller that does not send it at all gets the configured default.
         $publish = $this->input->exists('publish') ? (bool) $this->input->getInt('publish', 0) : null;
 
         try {
@@ -132,6 +139,10 @@ class CaseController extends FormController
 
             return;
         }
+
+        $this->logDecision(DecisionLog::MARK, $caseId, static fn (object $case): array => [
+            'status' => Text::_((int) ($case->published ?? 0) === 1 ? 'JPUBLISHED' : 'JUNPUBLISHED'),
+        ]);
 
         $this->setRedirect(
             Route::_('index.php?option=com_abandonware&task=case.edit&id=' . $caseId, false),
@@ -178,6 +189,10 @@ class CaseController extends FormController
 
             return;
         }
+
+        $this->logDecision(DecisionLog::RESOLVE, $caseId, static fn (object $case): array => [
+            'reason' => Text::_($resolution->label()),
+        ]);
 
         $this->setRedirect(
             Route::_('index.php?option=com_abandonware&view=cases', false),
@@ -235,6 +250,37 @@ class CaseController extends FormController
         $this->setRedirect(
             Route::_('index.php?option=com_abandonware&task=case.edit&id=' . $caseId, false),
             Text::_('COM_ABANDONWARE_MSG_CLAIMED')
+        );
+    }
+
+    /**
+     * Send a workflow decision to the User Actions Log, with the case as it is after the decision.
+     *
+     * @param string   $action One of the {@see DecisionLog} constants.
+     * @param int      $caseId The case.
+     * @param callable $data   Case row => extra message placeholders.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function logDecision(string $action, int $caseId, callable $data): void
+    {
+        try {
+            $case = $this->service()->load($caseId);
+        } catch (Throwable) {
+            return;
+        }
+
+        if ($case === null) {
+            return;
+        }
+
+        DecisionLog::record(
+            $action,
+            'com_abandonware.case',
+            $caseId,
+            ['title' => DecisionLog::title($caseId, (string) ($case->extension_name ?? ''))] + $data($case)
         );
     }
 

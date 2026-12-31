@@ -26,7 +26,8 @@ use RuntimeException;
 
 /**
  * One organisation in the backend (PRD-09 R13): edit and save come from FormController; the
- * member actions are here. The JED team acts as "staff" in OrganisationService - past the role
+ * member actions are here. The JED team (OrganisationService::STAFF_ACTION) acts as "staff" in
+ * OrganisationService - past the role
  * checks, and adding people directly rather than inviting them - but not past the structural
  * rules (the primary contact is an active administrator).
  *
@@ -126,7 +127,9 @@ class OrganisationController extends FormController
         $back           = Route::_('index.php?option=com_jed&view=organisation&layout=edit&id=' . $organisationId, false);
         $user           = $this->app->getIdentity();
 
-        if (!$user->authorise('core.edit', 'com_jed')) {
+        // The permission OrganisationService::isStaff() asks for: these actions decide who runs
+        // the organisation, and so who controls every listing it owns.
+        if (!$user->authorise(OrganisationService::STAFF_ACTION, 'com_jed')) {
             $this->setRedirect($back, Text::_('JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED'), 'error');
 
             return;

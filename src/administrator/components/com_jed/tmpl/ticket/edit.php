@@ -102,8 +102,9 @@ $userFactory = $container->get('user.factory');
                                 $inout = "jed-ticket-message-in";
                             }
 
-                            echo HTMLHelper::_('bootstrap.addSlide', 'ticket_messages_group', '<span class="' . $inout . '">' . $ticketMessage->subject . ' - ' . JedHelper::prettyDate($ticketMessage->created_on) . '</span>', 'ticket_messages_group' . '_slide' . ($slideid++));
-                            echo  $ticketMessage->message ;
+                            echo HTMLHelper::_('bootstrap.addSlide', 'ticket_messages_group', '<span class="' . $inout . '">' . $this->escape((string) $ticketMessage->subject) . ' - ' . JedHelper::prettyDate($ticketMessage->created_on) . '</span>', 'ticket_messages_group' . '_slide' . ($slideid++));
+                            // Messages are HTML by design: filtered through a strict allowlist here.
+                            echo JedHelper::filterHtml((string) $ticketMessage->message);
                             echo HTMLHelper::_('bootstrap.endSlide');
                         }
                         echo HTMLHelper::_('bootstrap.endAccordion');
@@ -175,7 +176,7 @@ $userFactory = $container->get('user.factory');
                 <div class="container">
                     <?php if (trim((string) $this->item->internal_notes) !== '') : ?>
                         <div class="jed-ticket-legacy-notes small mb-2">
-                            <?php echo $this->item->internal_notes; ?>
+                            <?php echo JedHelper::filterHtml((string) $this->item->internal_notes); ?>
                         </div>
                     <?php endif; ?>
                     <?php if (empty($this->internal_notes)) : ?>
@@ -192,7 +193,7 @@ $userFactory = $container->get('user.factory');
                                 . ' ' . Text::sprintf('COM_JED_TICKET_INTERNAL_NOTE_BY', $this->escape($internalNote->author_name ?: $internalNote->created_by));
 
                             echo HTMLHelper::_('bootstrap.addSlide', 'internal_notes_group', $heading, 'internal_notes_group_slide' . ($slideid++));
-                            echo $internalNote->note;
+                            echo JedHelper::filterHtml((string) $internalNote->note);
                             echo HTMLHelper::_('bootstrap.endSlide');
                         }
 

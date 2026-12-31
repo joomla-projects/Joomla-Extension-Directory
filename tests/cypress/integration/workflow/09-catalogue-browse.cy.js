@@ -92,6 +92,24 @@ describe('Catalogue browsing', { testIsolation: true }, () => {
     })
   })
 
+  it('opens and closes filter options and keeps an active filter visible', () => {
+    cy.visit('index.php/browse-extensions/top-rated')
+
+    cy.get('.js-stools-container-filters').should('not.be.visible')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('#filter_joomla_version').should('be.visible')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('.js-stools-container-filters').should('not.be.visible')
+
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('#filter_joomla_version').select('40')
+    cy.get('#filter_joomla_version').should('be.visible').and('have.value', '40')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('.js-stools-container-filters').should('not.be.visible')
+    cy.get('.js-stools-btn-filter').click()
+    cy.get('#filter_joomla_version').should('be.visible').and('have.value', '40')
+  })
+
   it('filters on the Joomla version a listing declares', () => {
     cy.visit(listUrl({ 'filter[joomla_version]': '40', 'list[limit]': '18' }))
 
@@ -99,6 +117,50 @@ describe('Catalogue browsing', { testIsolation: true }, () => {
     cy.get('.card--extension').should('have.length.at.least', 1)
     cy.get('.card--extension').each(($card) => {
       expect($card.find('.joomla-version-badge[title="Joomla 4"]').length, 'Joomla 4 badge').to.be.greaterThan(0)
+    })
+  })
+
+  it('keeps Joomla version badges separated and within the card at narrow widths', () => {
+    cy.visit(listUrl({ 'filter[joomla_version]': '40', 'list[limit]': '18' }))
+
+    cy.get('.card--extension').first().then(($card) => {
+      const card = $card[0]
+      const signals = card.querySelector('.card__signals')
+      const compatibility = card.querySelector('.compatibility-wrapper')
+      const badge = compatibility.querySelector('.joomla-version-badge')
+
+      expect(badge, 'existing version badge').to.exist
+      compatibility.querySelectorAll('.joomla-version-badge').forEach((item) => item.remove())
+      ;['4', '5', '6 (b/c)', '6'].forEach((version) => {
+        const copy = badge.cloneNode(true)
+        copy.lastChild.textContent = ` ${version}`
+        compatibility.appendChild(copy)
+      })
+
+      ;[360, 200].forEach((width) => {
+        card.style.width = `${width}px`
+
+        const bounds = signals.getBoundingClientRect()
+        const rating = card.querySelector('.card__signal--rating').getBoundingClientRect()
+        const description = card.querySelector('.card__description').getBoundingClientRect()
+        const badges = [...compatibility.querySelectorAll('.joomla-version-badge')]
+          .map((item) => item.getBoundingClientRect())
+
+        badges.forEach((rect, index) => {
+          expect(rect.left, 'badge starts within signals').to.be.at.least(bounds.left)
+          expect(rect.right, 'badge ends within signals').to.be.at.most(bounds.right + 1)
+          expect(rect.bottom, 'badge ends within signals').to.be.at.most(bounds.bottom + 1)
+          expect(rect.bottom, 'badge stays above description').to.be.at.most(description.top + 1)
+          expect(rect.right <= rating.left || rect.left >= rating.right || rect.top >= rating.bottom,
+            'badge does not overlap rating').to.be.true
+
+          if (index > 0) {
+            const previous = badges[index - 1]
+            expect(rect.top >= previous.bottom || rect.left - previous.right >= 4,
+              'adjacent badges are separated').to.be.true
+          }
+        })
+      })
     })
   })
 

@@ -17,6 +17,7 @@ namespace Jed\Component\Jed\Administrator\Ticket;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Jed\Component\Jed\Administrator\Enum\TicketType;
+use Joomla\CMS\Factory;
 use Joomla\CMS\User\User;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
@@ -42,12 +43,34 @@ use Throwable;
 final class AbandonwareTicketHandler implements TicketTypeHandlerInterface
 {
     /**
-     * @param DatabaseInterface $db The database connector object.
+     * @param DatabaseInterface $db   The database connector object.
+     * @param User|null         $user Who is looking; the current user when null.
      *
      * @since 4.0.0
      */
-    public function __construct(private readonly DatabaseInterface $db)
+    public function __construct(private readonly DatabaseInterface $db, private readonly ?User $user = null)
     {
+    }
+
+    /**
+     * Whether the user may see this case's master data on a ticket: a case whose marker is public,
+     * or a user who may manage com_abandonware. A ticket can be linked to any case id, and a case
+     * that is not public holds signals and reports the team has not decided on.
+     *
+     * @param object    $case The case row.
+     * @param User|null $user The user.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function mayView(object $case, ?User $user): bool
+    {
+        if ((int) ($case->published ?? 0) === 1 && (string) ($case->status ?? '') === 'abandoned') {
+            return true;
+        }
+
+        return $user !== null && (bool) $user->authorise('core.manage', 'com_abandonware');
     }
 
     /**
@@ -67,20 +90,9 @@ final class AbandonwareTicketHandler implements TicketTypeHandlerInterface
      */
     public function getMasterData(int $linkedItemId): ?object
     {
-        try {
-            $case = $this->db->setQuery(
-                $this->db->getQuery(true)
-                    ->select('*')
-                    ->from($this->db->quoteName('#__jed_abandonware_cases'))
-                    ->where($this->db->quoteName('id') . ' = :id')
-                    ->bind(':id', $linkedItemId, ParameterType::INTEGER)
-            )->loadObject();
-        } catch (Throwable $e) {
-            // com_abandonware is not installed in this deployment.
-            return null;
-        }
+        $case = $this->loadCase($linkedItemId);
 
-        if ($case === null) {
+        if ($case === null || !self::mayView($case, $this->viewer())) {
             return null;
         }
 
@@ -96,6 +108,53 @@ final class AbandonwareTicketHandler implements TicketTypeHandlerInterface
         )->loadResult();
 
         return $case;
+    }
+
+    /**
+     * The case row, whoever looks.
+     *
+     * @param int $linkedItemId The case id.
+     *
+     * @return object|null
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function loadCase(int $linkedItemId): ?object
+    {
+        try {
+            $case = $this->db->setQuery(
+                $this->db->getQuery(true)
+                    ->select('*')
+                    ->from($this->db->quoteName('#__jed_abandonware_cases'))
+                    ->where($this->db->quoteName('id') . ' = :id')
+                    ->bind(':id', $linkedItemId, ParameterType::INTEGER)
+            )->loadObject();
+        } catch (Throwable $e) {
+            // com_abandonware is not installed in this deployment.
+            return null;
+        }
+
+        return $case ?: null;
+    }
+
+    /**
+     * Who is looking: the user given to the constructor, or the current user.
+     *
+     * @return User|null  Null when there is no application to ask.
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    private function viewer(): ?User
+    {
+        if ($this->user !== null) {
+            return $this->user;
+        }
+
+        try {
+            return Factory::getApplication()->getIdentity();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -115,7 +174,7 @@ final class AbandonwareTicketHandler implements TicketTypeHandlerInterface
      */
     public function getExtensionId(int $linkedItemId): ?int
     {
-        $extensionId = (int) ($this->getMasterData($linkedItemId)->extension_id ?? 0);
+        $extensionId = (int) ($this->loadCase($linkedItemId)->extension_id ?? 0);
 
         return $extensionId > 0 ? $extensionId : null;
     }

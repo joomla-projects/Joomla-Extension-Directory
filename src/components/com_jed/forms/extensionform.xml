@@ -77,7 +77,7 @@
         <field name="documentation_url" type="jedurl" validate="jedurl" validator="reachable"
                label="COM_JED_EXTENSION_DOCUMENTATION_LINK_LABEL"/>
         <field name="git_url" type="jedurl" validate="jedurl" validator="git" label="COM_JED_EXTENSION_GIT_URL_LABEL"/>
-        <field name="internal_download_url" type="hidden" validate="jedurl" validator="download"
+        <field name="internal_download_url" type="hidden" filter="unset"
                label="COM_JED_EXTENSION_INTERNAL_DOWNLOAD_URL_LABEL"/>
         <field name="download_key" filter="safehtml" type="text" label="COM_JED_EXTENSION_DOWNLOAD_KEY_LABEL"/>
         <field name="uses_updater" default="0" type="radio" class="btn-group btn-group-yesno"

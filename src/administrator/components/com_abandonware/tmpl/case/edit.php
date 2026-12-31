@@ -176,7 +176,7 @@ $graceEnded        = CaseService::graceHasEnded($item);
 
                             <label class="form-label" for="grace_days"><?php echo Text::_('COM_ABANDONWARE_FIELD_GRACE_DAYS_LABEL'); ?></label>
                             <input type="number" class="form-control mb-2" id="grace_days" name="grace_days"
-                                   min="1" max="365" value="<?php echo (int) $this->graceDays; ?>">
+                                   min="<?php echo (int) $this->graceDays; ?>" max="<?php echo CaseService::MAX_GRACE_DAYS; ?>" value="<?php echo (int) $this->graceDays; ?>">
 
                             <label class="form-label" for="contact_note"><?php echo Text::_('COM_ABANDONWARE_FIELD_CONTACT_NOTE_LABEL'); ?></label>
                             <textarea class="form-control mb-2" id="contact_note" name="contact_note" rows="3"><?php echo $this->escape((string) ($item->contact_note ?? '')); ?></textarea>
@@ -207,7 +207,8 @@ $graceEnded        = CaseService::graceHasEnded($item);
                                 </div>
                             <?php else : ?>
                                 <div class="form-check mb-2">
-                                    <input class="form-check-input" type="checkbox" value="1" id="publish" name="publish">
+                                    <input type="hidden" name="publish" value="0">
+                                    <input class="form-check-input" type="checkbox" value="1" id="publish" name="publish"<?php echo $this->autoPublish ? ' checked' : ''; ?>>
                                     <label class="form-check-label" for="publish">
                                         <?php echo Text::_('COM_ABANDONWARE_FIELD_PUBLISH_LABEL'); ?>
                                     </label>

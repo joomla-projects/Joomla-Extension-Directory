@@ -65,15 +65,22 @@ class ImapFetcher
     /**
      * Fetch and process unseen mail.
      *
-     * @param int $limit The most messages to handle in one run.
+     * A message that is not reached (the time budget ran out) stays unseen in the folder, so the
+     * next run picks it up.
      *
-     * @return array{fetched:int, replies:int, reports:int, skipped:int, duplicates:int}
+     * @param int           $limit  The most messages to handle in one run.
+     * @param callable|null $timeUp Says whether the run's time budget is used up; checked before
+     *                              each message. Null: no time limit.
+     *
+     * @return array{fetched:int, replies:int, reports:int, skipped:int, duplicates:int, failed:int, stopped:bool}
+     *         `failed` counts the messages that threw (also counted as skipped) and stay unseen;
+     *         `stopped` says the time budget ran out before every fetched message was handled.
      *
      * @throws RuntimeException  Not configured, library missing, or the connection failed.
      *
      * @since 4.0.0
      */
-    public function run(int $limit = 50): array
+    public function run(int $limit = 50, ?callable $timeUp = null): array
     {
         if (!self::available()) {
             throw new RuntimeException(Text::_('COM_VEL_ERROR_IMAP_LIBRARY_MISSING'));
@@ -117,9 +124,15 @@ class ImapFetcher
 
         $messages = $folder->messages()->unseen()->limit($limit)->get();
         $resolver = new ThreadResolver($this->db);
-        $stats    = ['fetched' => 0, 'replies' => 0, 'reports' => 0, 'skipped' => 0, 'duplicates' => 0];
+        $stats    = ['fetched' => 0, 'replies' => 0, 'reports' => 0, 'skipped' => 0, 'duplicates' => 0, 'failed' => 0, 'stopped' => false];
 
         foreach ($messages as $message) {
+            if ($timeUp !== null && $timeUp()) {
+                $stats['stopped'] = true;
+
+                break;
+            }
+
             $stats['fetched']++;
 
             try {
@@ -143,12 +156,33 @@ class ImapFetcher
             } catch (\Throwable $e) {
                 Log::add('VEL IMAP: message could not be processed: ' . $e->getMessage(), Log::WARNING, 'com_vel');
                 $stats['skipped']++;
+                $stats['failed']++;
             }
         }
 
         $client->disconnect();
 
         return $stats;
+    }
+
+    /**
+     * Whether a run left mail for the next one, and made progress (so running again soon is
+     * useful): it stopped on its time budget, or it filled its batch and more may be waiting. A
+     * run in which every message failed does not count, or the same failing messages would make
+     * the task run again and again.
+     *
+     * @param array{fetched:int, failed:int, stopped:bool} $stats From {@see self::run()}.
+     * @param int                                          $limit The batch size the run was given.
+     *
+     * @return bool
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function workLeft(array $stats, int $limit): bool
+    {
+        $handled = (int) $stats['fetched'] - (int) $stats['failed'];
+
+        return $handled > 0 && (!empty($stats['stopped']) || (int) $stats['fetched'] >= $limit);
     }
 
     /**

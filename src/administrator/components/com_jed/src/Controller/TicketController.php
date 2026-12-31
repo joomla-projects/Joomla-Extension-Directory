@@ -119,7 +119,9 @@ class TicketController extends FormController
         // into com_jed, so every reply ended on "component not found" although it had been sent.
         $ticketUrl = Route::_('index.php?option=com_jed&view=ticket&layout=edit&id=' . $id, false);
 
-        if (!$user->authorise('core.manage', 'com_jed')) {
+        // Writing to the developer, and setting the status with it, is working the ticket: the
+        // right to edit tickets, not only to see the component.
+        if (!$user->authorise('core.edit', 'com_jed')) {
             throw new Exception(Text::_('JERROR_ALERTNOAUTHOR'), 403);
         }
 
@@ -230,7 +232,8 @@ class TicketController extends FormController
 
         $redirect = Route::_('index.php?option=com_jed&view=ticket&layout=edit&id=' . $ticketId, false);
 
-        if (!$app->getIdentity()->authorise('core.manage', 'com_jed')) {
+        // Adding to a ticket is editing it.
+        if (!$app->getIdentity()->authorise('core.edit', 'com_jed')) {
             $app->enqueueMessage(Text::_('JERROR_ALERTNOAUTHOR'), 'error');
             $this->setRedirect($redirect);
 
@@ -284,7 +287,8 @@ class TicketController extends FormController
         $ticketId = (int) ($app->getInput()->post->get('jform', [], 'array')['id'] ?? 0) ?: $app->getInput()->getInt('id', 0);
         $redirect = Route::_('index.php?option=com_jed&view=ticket&layout=edit&id=' . $ticketId, false);
 
-        if (!$app->getIdentity()->authorise('core.manage', 'com_jed')) {
+        // A check downloads and unpacks the developer's package on this server: its own action.
+        if (!$app->getIdentity()->authorise('jed.checker.run', 'com_jed')) {
             $app->enqueueMessage(Text::_('JERROR_ALERTNOAUTHOR'), 'error');
             $this->setRedirect($redirect);
 

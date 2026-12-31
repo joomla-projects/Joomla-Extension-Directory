@@ -87,7 +87,7 @@ $reportUrl = Route::_(
 
         <tr>
             <th><?php echo Text::_('COM_JED_REVIEWS_BODY_LABEL'); ?></th>
-            <td><?php echo nl2br((string) $this->item->body); ?></td>
+            <td><?php echo nl2br($this->escape((string) $this->item->body)); ?></td>
         </tr>
 
         <tr>
@@ -153,17 +153,17 @@ $reportUrl = Route::_(
         <?php if ($isModerator) : ?>
         <tr>
             <th><?php echo Text::_('COM_JED_REVIEWS_FLAGGED_LABEL'); ?></th>
-            <td><?php echo $this->item->flagged; ?></td>
+            <td><?php echo (int) $this->item->flagged; ?></td>
         </tr>
 
         <tr>
             <th><?php echo Text::_('COM_JED_GENERAL_IPADDRESS_LABEL'); ?></th>
-            <td><?php echo $this->item->ip_address; ?></td>
+            <td><?php echo $this->escape((string) $this->item->ip_address); ?></td>
         </tr>
 
         <tr>
             <th><?php echo Text::_('JPUBLISHED'); ?></th>
-            <td><?php echo $this->item->state; ?></td>
+            <td><?php echo (int) $this->item->state; ?></td>
         </tr>
         <?php endif; ?>
 
@@ -189,7 +189,7 @@ $reportUrl = Route::_(
 
     <?php endif; ?>
 
-<?php if (($isOwnReview && $this->item->state != -2) || JedHelper::isAdminOrSuperUser()) : ?>
+<?php if (($isOwnReview && $this->item->state != -2) || $this->getCurrentUser()->authorise('core.edit.state', 'com_jed')) : ?>
     <a class="btn btn-danger" rel="noopener noreferrer" href="#deleteModal" role="button" data-bs-toggle="modal">
         <?php echo Text::_("JACTION_DELETE"); ?>
     </a>

@@ -80,6 +80,11 @@ p:last-child {
   color: #525252;
 }
 
+.card__signals {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
 /* Description */
 .card__description {
   position: relative;
@@ -153,10 +158,20 @@ p:last-child {
    ========================================================================== */
 .compatibility-wrapper {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
   color: #525252;
+}
+
+.compatibility-wrapper .joomla-version-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 [class^=compatible-with]:not(:first-child) {
@@ -524,6 +539,33 @@ p:last-child {
 .js-stools-field-filter .form-select {
   width: auto;
   min-width: 220px;
+}
+
+.jed-cards-wrapper .js-stools-container-filters {
+  display: none;
+}
+.jed-cards-wrapper .js-stools-container-filters-visible {
+  display: block;
+}
+
+.jed-tickets .filter-search-bar {
+  max-width: 100%;
+}
+.jed-tickets .js-stools-container-filters {
+  display: none;
+}
+.jed-tickets .js-stools-container-filters-visible {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jed-tickets .js-stools-field-filter {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.jed-tickets .js-stools-field-filter .form-select {
+  width: 100%;
+  min-width: 0;
 }
 
 /* ==========================================================================

@@ -131,8 +131,8 @@ final class OrganisationAccess
     }
 
     /**
-     * SQL condition: the listing aliased `$alias` is owned by an organisation the user is an
-     * active member of (or, for an unmigrated row, the user is its `owner`).
+     * SQL condition: the listing aliased `$alias` is owned by an active organisation the user is
+     * an active member of (or, for an unmigrated row, the user is its `owner`).
      *
      * The user id is cast and inlined, never bound, so the fragment can be dropped into any
      * query - the same contract JedHelper::getOwnedOrMaintainedCondition() always had.
@@ -153,10 +153,15 @@ final class OrganisationAccess
             return '0';
         }
 
+        // The organisation must be active too, as in isMember(): a disabled organisation grants
+        // its members nothing.
         $membership = 'EXISTS (SELECT 1 FROM ' . $db->quoteName('#__jed_organisation_members', 'jom')
+            . ' INNER JOIN ' . $db->quoteName('#__jed_organisations', 'joo')
+            . ' ON ' . $db->quoteName('joo.id') . ' = ' . $db->quoteName('jom.organisation_id')
             . ' WHERE ' . $db->quoteName('jom.organisation_id') . ' = ' . $db->quoteName($alias . '.organisation_id')
             . ' AND ' . $db->quoteName('jom.user_id') . ' = ' . $userId
-            . ' AND ' . $db->quoteName('jom.state') . ' = ' . MembershipState::ACTIVE->value . ')';
+            . ' AND ' . $db->quoteName('jom.state') . ' = ' . MembershipState::ACTIVE->value
+            . ' AND ' . $db->quoteName('joo.state') . ' = 1)';
 
         $legacy = '(' . $db->quoteName($alias . '.organisation_id') . ' IS NULL AND '
             . $db->quoteName($alias . '.owner') . ' = ' . $userId . ')';
