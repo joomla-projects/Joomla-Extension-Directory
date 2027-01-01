@@ -146,4 +146,23 @@ final class ApprovalFingerprintTest extends TestCase
         $status->status = 'patched';
         $this->assertNotSame($approved, VelService::approvalFingerprint($status));
     }
+
+    /**
+     * The routine needs a database, so its source is asserted: it asks for the approval before
+     * it publishes.
+     *
+     * @return void
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public function testTheRoutineAsksForTheApprovalBeforeItPublishes(): void
+    {
+        $source = (string) file_get_contents(\dirname(__DIR__, 3) . '/src/plugins/task/vel/src/Extension/Vel.php');
+
+        $this->assertMatchesRegularExpression(
+            '/if \(!\$service->approvedForAutoPublish\(\$id\)\) \{.*?return false;\s*\}\s*\$service->transition\(\$id, AdvisoryState::PUBLISHED, 0\);/s',
+            $source
+        );
+        $this->assertSame(1, substr_count($source, 'AdvisoryState::PUBLISHED, 0)'));
+    }
 }
