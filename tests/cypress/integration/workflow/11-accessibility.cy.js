@@ -32,7 +32,8 @@ const scan = () => {
 
 describe('Accessibility of the public pages', () => {
   it('gives footer social icons at least 3:1 contrast against the gradient', () => {
-    cy.visit(siteUrl(''))
+    // The test site's default template is Cassiopeia
+    cy.visit(siteUrl('index.php?template=joomla'))
 
     cy.get('.footer').then(($footer) => {
       const gradient = getComputedStyle($footer[0]).backgroundImage
