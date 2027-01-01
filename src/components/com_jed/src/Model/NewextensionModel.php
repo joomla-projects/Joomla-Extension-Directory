@@ -176,6 +176,9 @@ class NewextensionModel extends FormModel
         // anything is written, so a refused choice leaves no half-created listing behind.
         $organisationId = $this->organisationForNewListing((int) ($data['organisation_id'] ?? 0), $submitterId);
 
+        // Only published com_jed categories, checked before anything is written.
+        $data = $this->withPublishedCategories($data);
+
         $extensionId = $this->createExtension($data);
 
         (new OrganisationService($this->getDatabase()))->assignListing($extensionId, $organisationId);
