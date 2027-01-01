@@ -347,16 +347,16 @@ class TicketformModel extends FormModel
         }
 
         $row = [
-            'id'                      => 0,
-            'ticket_origin'           => 0,
-            'ticket_category_type'    => (int) ($data['ticket_category_type'] ?? 0),
-            'ticket_subject'          => (string) ($data['ticket_subject'] ?? ''),
-            'ticket_text'             => (string) ($data['ticket_text'] ?? ''),
-            'uploaded_files_preview'  => (string) ($data['uploaded_files_preview'] ?? ''),
-            'uploaded_files_location' => (string) ($data['uploaded_files_location'] ?? ''),
-            // The queue a report is routed to (the form pre-selects the review or listing
-            // specialists). Routing, not a privilege, so it may come from the form - as a number.
-            'allocated_group'  => max(0, (int) ($data['allocated_group'] ?? 0)),
+            'id'                   => 0,
+            'ticket_origin'        => 0,
+            'ticket_category_type' => (int) ($data['ticket_category_type'] ?? 0),
+            'ticket_subject'       => (string) ($data['ticket_subject'] ?? ''),
+            'ticket_text'          => (string) ($data['ticket_text'] ?? ''),
+            // Set by the server, not by the form: an upload can fill these once its file is stored.
+            'uploaded_files_preview'  => '',
+            'uploaded_files_location' => '',
+            // The queue a report is routed to follows from what it is about, not from the form.
+            'allocated_group'  => self::queueFor((int) ($data['ticket_category_type'] ?? 0), $linkedType),
             'allocated_to'     => 0,
             'linked_item_type' => $linkedType,
             'linked_item_id'   => $linkedId,
@@ -421,6 +421,33 @@ class TicketformModel extends FormModel
         }
 
         return $linkedType === TicketType::Extension->value && $categoryType !== 2;
+    }
+
+    /**
+     * The ticket group (#__jed_ticket_groups) a ticket from the public form is routed to.
+     *
+     * Reports about a review go to the review specialists, reports about a listing to the
+     * listing specialists - the same groups the form used to pre-select. Everything else waits
+     * unallocated for the JED team to route it.
+     *
+     * @param int $categoryType The ticket category.
+     * @param int $linkedType   The linked item type as resolved by resolveLinkedItem().
+     *
+     * @return int
+     *
+     * @since __DEPLOY_VERSION__
+     */
+    public static function queueFor(int $categoryType, int $linkedType): int
+    {
+        if ($categoryType === 9 || $linkedType === TicketType::Review->value) {
+            return 4;
+        }
+
+        if (\in_array($categoryType, [10, 14], true) || ($linkedType === TicketType::Extension->value && $categoryType !== 2)) {
+            return 3;
+        }
+
+        return 0;
     }
 
     /**
