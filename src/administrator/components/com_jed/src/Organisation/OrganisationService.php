@@ -267,12 +267,12 @@ class OrganisationService
     /**
      * Organisations that currently take membership requests, for the "request to join" lists.
      *
-     * Titles and codes only: both are public anyway (an organisation's title is shown on its
-     * listings), and nothing else is needed to choose.
+     * Titles only: a title is public anyway (it is shown on the organisation's listings), while the
+     * code is for an administrator of the organisation to hand out.
      *
      * @param int $limit Most rows.
      *
-     * @return object[]  id, uid, title.
+     * @return object[]  id, title.
      *
      * @since 4.1.0
      */
@@ -280,7 +280,7 @@ class OrganisationService
     {
         return $this->db->setQuery(
             $this->db->getQuery(true)
-                ->select($this->db->quoteName(['id', 'uid', 'title']))
+                ->select($this->db->quoteName(['id', 'title']))
                 ->from($this->db->quoteName('#__jed_organisations'))
                 ->where($this->db->quoteName('state') . ' = 1')
                 ->where($this->db->quoteName('accept_requests') . ' = 1')

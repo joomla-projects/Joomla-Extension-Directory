@@ -130,7 +130,7 @@ use Joomla\CMS\Session\Session;
                         <option value="0"><?php echo Text::_('COM_JED_ORGANISATION_JOIN_BY_CODE'); ?></option>
                         <?php foreach ($this->joinable as $organisation) : ?>
                             <option value="<?php echo (int) $organisation->id; ?>">
-                                <?php echo $this->escape($organisation->title . ' (' . $organisation->uid . ')'); ?>
+                                <?php echo $this->escape($organisation->title); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

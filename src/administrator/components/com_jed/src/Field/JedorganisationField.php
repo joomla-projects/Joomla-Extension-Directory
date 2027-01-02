@@ -108,7 +108,9 @@ class JedorganisationField extends ListField
         }
 
         foreach ($rows as $row) {
-            $options[] = HTMLHelper::_('select.option', (string) (int) $row->id, (string) $row->title . ' (' . (string) $row->uid . ')');
+            // `accepting` is offered to everybody who registers, so it has no codes.
+            $code      = $scope === 'accepting' ? '' : ' (' . (string) $row->uid . ')';
+            $options[] = HTMLHelper::_('select.option', (string) (int) $row->id, (string) $row->title . $code);
         }
 
         return array_merge(parent::getOptions(), $options);
